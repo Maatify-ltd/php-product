@@ -65,7 +65,7 @@ Apply the [Host access and request limits](../../PRODUCT_PACKAGE_REFERENCE.md#ho
 - **Input:** a Product `code`: valid UTF-8, at most 100 characters, not empty or whitespace only. It is stored exactly as supplied and is never trimmed.
 - **Public call:** `ProductManagementServiceInterface::create(new CreateProductCommand($code))`.
 - **Result:** a `CreatedProductDTO` with `productId` and `variantId`. The Product is **inactive**; its single Variant is **active** and has no SKU or barcode.
-- **Boundary:** the call is not idempotent (repeating a code conflicts), performs no Pricing or Inventory work, and either writes both rows or neither.
+- **Boundary:** the call is not idempotent (repeating a code conflicts), performs no Pricing or Inventory work, and writes the Product and Variant in one transaction. Follow [Host failure handling](#5-compose-with-a-host-transaction) inside a Host transaction.
 
 ```php
 $created = $products->create(new CreateProductCommand('SIMPLE-1'));
@@ -138,40 +138,10 @@ $variants = $host->variants();
 
 - **Input:** a transaction you opened on the same PDO connection you gave the factory.
 - **Public call:** any mutation inside it (`create()`, `reconfigure()`, the lifecycle commands, the image-assignment commands).
-- **Result:** the call runs in an operation-local savepoint. If it fails, none of its writes remain in your transaction. After a statement-level failure (for example a duplicate identity) your transaction stays active, you decide whether to commit or roll back, and your other work in it is unaffected. A Host that catches the failure and commits can never persist a Product without its Variant.
-- **Whole-transaction failures:** when MySQL rolls back the whole transaction itself, such as on a deadlock (driver error 1213), your transaction and your earlier work in it are gone on the server. The package propagates that `PDOException` unchanged; treat it as a failure of your whole transaction, not only of the call.
-- **Boundary:** the package never commits or rolls back your transaction. Composition requires every participant to use that one connection.
-
-```php
-$pdo->beginTransaction();
-$products->create(new CreateProductCommand('A'));
-try {
-    $products->create(new CreateProductCommand('a')); // duplicate: rolled back to its savepoint
-} catch (ProductCodeAlreadyExistsException) {
-}
-$pdo->commit(); // commits Product 'A' and its Variant only
-```
-
-- **Retry on deadlock:** after a deadlock your transaction has already ended on the server, so retry the whole transaction, not the call, a bounded number of times:
-
-```php
-for ($attempt = 1; ; ++$attempt) {
-    $pdo->beginTransaction();
-    try {
-        $products->create(new CreateProductCommand('B'));
-        // ... the rest of your work in the same transaction
-        $pdo->commit();
-        break;
-    } catch (PDOException $failure) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        if (($failure->errorInfo[1] ?? null) !== 1213 || $attempt === 3) {
-            throw $failure;
-        }
-    }
-}
-```
+- **Result:** a successful call leaves its writes pending in your transaction. A failing call propagates its primary exception and the runner attempts local undo.
+- **Failure handling:** catch the exception at the outer transaction boundary. Roll back the whole transaction if it is still active, unless you have independently confirmed local undo and safe continuation of the same transaction. The runner reports the original exception without a cleanup receipt. Discard the connection if safe rollback or reuse cannot be confirmed.
+- **Whole-transaction failures:** MySQL may already have ended the transaction, as with a deadlock (driver error 1213). Retry only the entire Host unit of work, after establishing a safe connection state and when that work can be replayed.
+- **Boundary:** the package leaves your transaction's final decision to you. Composition requires every participant to use the same connection. [Example 02](../../examples/02-host-transaction.php) shows both a Host commit and a Host rollback after a Product mutation fails.
 
 ## 6. Lifecycle
 
@@ -191,7 +161,7 @@ $products->restore($created->productId);                                  // sta
 - **Input:** a `ReconfigureProductCommand`: the Product, the complete set of Options that must be active (`ReconfigureOptionTarget`, each with the complete set of its active Values), and the complete set of Variant compositions that must be active (`ReconfigureVariantTarget`, each a list of `OptionValueSelection` pairs and, when that composition already exists in the Product's history, its `reuseVariantId`). Options and Values are created inactive beforehand with `OptionManagementServiceInterface::create()` and `OptionValueManagementServiceInterface::create()` and need a label (an Option or Option Value Content record, see [10. Content](#10-content)); the command never creates them and carries no SKU or barcode.
 - **Public call:** `ProductManagementServiceInterface::reconfigure($command)`.
 - **Result:** a `ProductReconfigurationResultDTO` with the Variant identities created (in request order), reactivated, restored, and deactivated, and the Option and Value identities whose status changed.
-- **Boundary:** one atomic Product-local operation: the Product row is locked before anything is read, and any failure rejects the whole operation. An active Variant absent from the target becomes inactive and keeps its history. A composition that already exists (active, inactive, or soft-deleted) is a `VariantCompositionConflictException` unless `reuseVariantId` names that Variant; the named Variant is then reactivated or restored inside the operation. The empty composition is the simple Product: going back to simple means naming the original empty-composition Variant, never creating a second one (a missing original is a `ProductPersistenceException`). A target that would violate an invariant (an Option of another Product, a deleted or unlabelled Option or Value, incomplete or extra coverage, an unrepresented Value, no Variant) is a `ProductBusinessRuleException`; a repeated element in the command is a `ProductInvalidArgumentException`.
+- **Boundary:** one atomic Product-local operation: the Product row is locked before reading the configuration. If the call throws inside a Host transaction, follow [Host failure handling](#5-compose-with-a-host-transaction). An active Variant absent from the target becomes inactive and keeps its history. A composition that already exists (active, inactive, or soft-deleted) is a `VariantCompositionConflictException` unless `reuseVariantId` names that Variant; the named Variant is then reactivated or restored inside the operation. The empty composition is the simple Product: going back to simple means naming the original empty-composition Variant, never creating a second one (a missing original is a `ProductPersistenceException`). A target that would violate an invariant (an Option of another Product, a deleted or unlabelled Option or Value, incomplete or extra coverage, an unrepresented Value, no Variant) is a `ProductBusinessRuleException`; a repeated element in the command is a `ProductInvalidArgumentException`.
 
 Read the configuration revision before loading the editor's data, then keep it with the edit. If saving raises `ProductConfigurationRevisionConflictException`, reload the configuration and ask the editor to reconcile their changes. Fetching a fresh revision just before submitting an old target bypasses the editor's protection.
 

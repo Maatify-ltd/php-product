@@ -56,34 +56,29 @@ actual installation mode and references, and verifies the complete installed tre
 qualified archive. Keep this check's output with the publication evidence and run the runtime
 Consumer Harness separately.
 
-## Persistence RC trial plan
+## Persistence dependency verification
 
-The development checkout uses the successor `maatify/php-persistence` package.
-The exact RC and the checks for changing it are listed below.
-
-- **Selection.** The trial pins `maatify/php-persistence` `1.0.0-rc.2` at
-  `71dc61548e48fd053376db69149a00bc87069b70`, as recorded by the
-  [published release](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0-rc.2).
-  The constraint `1.0.0-rc.2 <=1.0.0-rc.2` passes strict validation.
-  Composer requires equality and rejects development variants and adjacent releases.
-  Before selecting another RC, verify the latest published candidate by SemVer
-  precedence and match the release tag, Composer distribution metadata, and source
-  revision. Record the new version and revision and rerun the affected gates.
-- **Checkout installation and validation.** From the root of the repository
-  checkout, run `composer verify:consumer`. The
-  [Consumer Harness Composer template](https://github.com/Maatify-ltd/php-product/blob/main/consumer-verification/composer.json.template)
-  defines the `path` repository that the Harness points to the checkout. The consumer
-  root requests the exact Persistence RC and permits the Product path package
-  individually. Both the package and fixture use
-  `minimum-stability: stable` and `prefer-stable: true`. Run the Composer and
-  PHP boundary checks, PHPStan, style, unit and MySQL Integration suites. The Harness checks the
-  resolved version and revision, the absence of the legacy dependency, and the public pagination response from
-  clean Composer roots.
-- **Exit.** The RC exception ends when a Stable Persistence version is published.
-  Verify the Stable release and its API, update the package and fixture constraints
-  and identity checks, then rerun dependency, runtime and external consumer gates
-  on that revision. Product Stable requires the compatible Stable Persistence
-  integration, the first-Stable gates, and separate owner release authorization.
+- **Library requirement.** The development checkout requires `maatify/php-persistence`
+  `^1.0`. The supported floor is [Persistence `1.0.0`](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0)
+  at `c6aeab8863aa34a43387d0698c42e50841cfa263`. The published tag and the source
+  and dist references in Packagist metadata identify that commit.
+- **Consumer Harness.** Run `composer verify:consumer` from the checkout.
+  The [Composer fixture](../../consumer-verification/composer.json.template)
+  installs Product through a path repository and requests exactly Persistence
+  `1.0.0` to exercise the floor. It verifies the installed version and revision,
+  the absence of the legacy dependency, and the public pagination response from
+  clean consumer roots. Both Composer manifests retain `minimum-stability: stable`
+  and `prefer-stable: true`.
+- **Dependency range.** Run the latest-compatible and lowest-supported dependency
+  checks in the gates below. Record the resolved Persistence version with
+  `composer show maatify/php-persistence` in each case.
+- **Application upgrades.** An explicit Persistence RC pin in the application root
+  can keep the old RC selected even with Product's `^1.0` requirement. Remove
+  that pin if it was only needed for the trial, or replace it with a stable
+  constraint such as `^1.0`. After updating the Product constraint, run
+  `composer update maatify/php-product maatify/php-persistence --with-all-dependencies`
+  in the application to update its lock file. Verify the resolved stable
+  Persistence version with `composer show maatify/php-persistence`.
 - **Published Product RC.** The published Product `1.0.0-rc.1` depends on
   Persistence `1.0.0-rc.1` at `34c3b874525d36ae064c162cdd553bc75d18772b`.
   Use the [README install command](../../README.md#installation) and the Consumer
@@ -193,6 +188,9 @@ no method or a method that does not exist.
     (`OwnerLookupSnapshotTest`); and a real deadlock (driver error 1213) between two Host
     transactions, lost inside a package call, propagated as the original `PDOException` with the Host
     transaction ended on the server (`DeadlockPropagationTest`).
+  - Host settlement failures (`HostTransactionSettlementFailureTest`): inject failures at the
+    PDO savepoint boundary. Check whether operation writes are undone or remain pending,
+    preserve the original exception, and prove that a full Host rollback clears the pending work.
   - Real concurrent writers in separate processes and connections, released together by an explicit
     worker barrier and repeated in rounds: creation, reconfiguration of one Product, default
     replacement and restore-as-default within one scope, deactivation of two Variants that are each
