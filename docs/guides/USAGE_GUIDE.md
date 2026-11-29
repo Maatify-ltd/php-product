@@ -141,7 +141,7 @@ $variants = $host->variants();
 - **Result:** a successful call leaves its writes pending in your transaction. A failing call propagates its primary exception and the runner attempts local undo.
 - **Failure handling:** catch the exception at the outer transaction boundary. Roll back the whole transaction if it is still active, unless you have independently confirmed local undo and safe continuation of the same transaction. The runner reports the original exception without a cleanup receipt. Discard the connection if safe rollback or reuse cannot be confirmed.
 - **Whole-transaction failures:** MySQL may already have ended the transaction, as with a deadlock (driver error 1213). Retry only the entire Host unit of work, after establishing a safe connection state and when that work can be replayed.
-- **Boundary:** the package leaves your transaction's final decision to you. Composition requires every participant to use the same connection. [Example 02](../../examples/02-host-transaction.php) shows both a Host commit and a Host rollback after a Product mutation fails.
+- **Boundary:** the package leaves your transaction's final decision to you. Composition requires every participant to use the same connection. [Example 02](../../examples/02-host-transaction.php) shows the Host committing successful work and rolling back the whole transaction after a Product mutation fails.
 
 ## 6. Lifecycle
 
