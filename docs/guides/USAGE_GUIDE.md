@@ -147,6 +147,14 @@ $variants = $host->variants();
 
 Apply [the connection reuse rule](../../PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions) whether the package or the Host began the transaction. After an exception from a mutation, stop using the connection until you have established the outcome and that reuse is safe. If the package began the transaction, the runner attempts rollback and preserves the original exception. If you can independently confirm that the original transaction is still active and its commit is not in doubt, roll it back and verify the connection before reuse. Otherwise retire the PDO and its aliases when settlement or reuse cannot be confirmed. Reconcile uncertain writes before retrying on a fresh connection.
 
+### Upgrading Ordering to Persistence Stable
+
+1. Update any application-level Persistence RC pin and verify the Stable version in the application lock file. Follow the [Composer upgrade steps](../verification/CI_GATES.md#persistence-dependency-verification).
+2. Review failure handling around `updateDisplayOrder()`. Keep handling `ProductPersistenceException` for a zero-row move whose local undo and release were acknowledged. Also route the original driver exception (typically `PDOException`) and `Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException` to the outer transaction failure handler. A catch for `ProductPersistenceException` alone misses the errors that Stable surfaces when move settlement fails.
+3. After a failed move inside your transaction, apply the [transaction failure rule](../../PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions) at the outer boundary. Roll back the whole transaction unless you independently confirm local undo and safe continuation. Confirm settlement and connection state before retry or reuse. If you cannot confirm them, retire the connection and reconcile the outcome before retrying.
+
+If creating or restoring a row in an existing scope raises `TAIL_READ_LIMIT_EXCEEDED`, check that every writer for the scope takes the same Product lock before allocating a position. Apply the same transaction failure rule before retrying.
+
 ## 6. Lifecycle
 
 - **Input:** a Product, Variant, Option, Option Value, Content, Image Role, or Image Assignment identity.

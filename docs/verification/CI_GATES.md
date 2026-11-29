@@ -84,6 +84,18 @@ Consumer Harness separately.
   Use the [README install command](../../README.md#installation) and the Consumer
   Harness from the matching Product tag to test that published combination.
 
+### Ordering compatibility evidence
+
+The comparison used Product RC.1 with Persistence RC.1, Product main at
+`c76a8cece4e60bef577803b8f1356081d4fb8c44` with Persistence RC.2, and the
+candidate with Persistence Stable 1.0.0. [R2 contains the comparison and probe](https://github.com/Maatify-ltd/php-product/pull/35#pullrequestreview-6102606536).
+
+| Case | RC.1 and RC.2 | Stable 1.0.0 | Effect on the Product contract |
+|---|---|---|---|
+| Locked move reports zero affected rows and undo and release succeed | `ProductPersistenceException` | Same | Non-breaking |
+| Locked move reports zero affected rows, undo succeeds, and the nested release throws or returns `false` | `ProductPersistenceException` | The original driver exception or `TransactionExecutionException`, respectively | Breaking in this failure path. Preserving the legacy exception type would hide or wrap the original settlement failure. [Host upgrade steps](../guides/USAGE_GUIDE.md#upgrading-ordering-to-persistence-stable) |
+| Locking tail reads remain unstable through read 64 | Keeps reading for a stable tail | `OrderingExecutionException` with `TAIL_READ_LIMIT_EXCEEDED` | Breaking in this failure path. Product uses the bound for existing scopes. The first Variant of a new Product uses a plain read. [Ordering contract](../../PRODUCT_PACKAGE_REFERENCE.md#14-ordering) |
+
 ## Gates
 
 | Gate | Local command | CI job |
@@ -192,9 +204,13 @@ no method or a method that does not exist.
     PDO savepoint boundary. Check whether operation writes are undone or remain pending,
     preserve the original exception, and prove that a confirmed full rollback clears pending work.
     Covers a failed package-owned rollback and a failed RELEASE followed by a failed local rollback.
+  - `OrderingSettlementFailureTest` runs the real target UPDATE, substitutes a zero row count,
+    and exercises the nested release success, driver exception, and false return. It checks
+    exception type and identity, unchanged positions, and ownership of the outer transaction.
   - `OrderingTailLimitTest` substitutes changing tail values at the PDO result boundary
     while running the real locking query. It verifies the exception and its metadata after
-    64 reads, and the absence of a new Option or revision change.
+    64 reads and the absence of a new Option or revision change. It also proves that the
+    first Variant uses a single plain next-position read.
   - Real concurrent writers in separate processes and connections, released together by an explicit
     worker barrier and repeated in rounds: creation, reconfiguration of one Product, default
     replacement and restore-as-default within one scope, deactivation of two Variants that are each
