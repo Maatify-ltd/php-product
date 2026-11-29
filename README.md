@@ -80,7 +80,7 @@ Start with `ProductFactory::forHost()` to configure the Host PDO and clock once.
 
 Consumer reads apply visibility rules. Management services expose lifecycle operations and explicit filters. See the [Package Reference](PRODUCT_PACKAGE_REFERENCE.md#implemented-public-api) for method signatures, behavior, and exceptions.
 
-The Host controls its transactions. The package uses savepoints for mutations inside a Host transaction. Read `getConfigurationRevision()` before loading the editor data and send that revision as `expectedRevision` when saving. The Host owns access control and request limits.
+The Host controls its transactions. The package uses savepoints for mutations inside a Host transaction. Apply the [connection reuse rule](PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions) after a failed mutation in either ownership mode. Read `getConfigurationRevision()` before loading the editor data and send that revision as `expectedRevision` when saving. The Host owns access control and request limits.
 
 ## Documentation
 

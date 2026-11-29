@@ -188,9 +188,13 @@ no method or a method that does not exist.
     (`OwnerLookupSnapshotTest`); and a real deadlock (driver error 1213) between two Host
     transactions, lost inside a package call, propagated as the original `PDOException` with the Host
     transaction ended on the server (`DeadlockPropagationTest`).
-  - Host settlement failures (`HostTransactionSettlementFailureTest`): inject failures at the
+  - Transaction settlement failures (`TransactionSettlementFailureTest`): inject failures at the
     PDO savepoint boundary. Check whether operation writes are undone or remain pending,
-    preserve the original exception, and prove that a full Host rollback clears the pending work.
+    preserve the original exception, and prove that a confirmed full rollback clears pending work.
+    Covers a failed package-owned rollback and a failed RELEASE followed by a failed local rollback.
+  - `OrderingTailLimitTest` substitutes changing tail values at the PDO result boundary
+    while running the real locking query. It verifies the exception and its metadata after
+    64 reads, and the absence of a new Option or revision change.
   - Real concurrent writers in separate processes and connections, released together by an explicit
     worker barrier and repeated in rounds: creation, reconfiguration of one Product, default
     replacement and restore-as-default within one scope, deactivation of two Variants that are each

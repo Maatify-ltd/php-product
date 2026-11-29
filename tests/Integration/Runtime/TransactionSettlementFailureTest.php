@@ -15,21 +15,26 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * Exercises failed Product creation through the public factory on real InnoDB,
  * with a fault at the PDO boundary to distinguish pending writes from a confirmed undo.
  */
-final class HostTransactionSettlementFailureTest extends RuntimeTestCase
+final class TransactionSettlementFailureTest extends RuntimeTestCase
 {
     /**
-     * @return iterable<string, array{bool, int}>
+     * @return iterable<string, array{bool, bool, bool, array{int, int}}>
      */
     public static function savepointFailures(): iterable
     {
-        yield 'operation failure and unconfirmed rollback to savepoint' => [true, 1];
-        yield 'release failure and confirmed rollback to savepoint' => [false, 0];
+        yield 'operation failure and unconfirmed rollback to savepoint' => [true, true, true, [1, 0]];
+        yield 'release failure and confirmed rollback to savepoint' => [true, false, false, [0, 0]];
+        yield 'release and rollback to savepoint both fail' => [true, false, true, [1, 1]];
+        yield 'operation and package-owned rollback both fail' => [false, true, true, [1, 0]];
     }
 
+    /** @param array{int, int} $pendingRows */
     #[DataProvider('savepointFailures')]
-    public function testHostRollbackClearsEarlierWorkAndAnyPendingProductWrite(
+    public function testConfirmedFullRollbackClearsPendingProductWrites(
+        bool $hostOwnsTransaction,
         bool $failsDuringWrite,
-        int $pendingProducts,
+        bool $rejectsRollback,
+        array $pendingRows,
     ): void {
         $dsn = sprintf(
             'mysql:host=%s;port=%s;charset=utf8mb4;dbname=%s',
@@ -43,10 +48,12 @@ final class HostTransactionSettlementFailureTest extends RuntimeTestCase
             self::env('PRODUCT_TEST_DB_USER'),
             self::env('PRODUCT_TEST_DB_PASSWORD'),
             $failsDuringWrite,
+            $rejectsRollback,
             $primaryFailure,
         ) extends PDO {
             public bool $armed = false;
             public bool $rollbackAttempted = false;
+            public bool $fullRollbackAttempted = false;
             private bool $releaseFailed = false;
 
             public function __construct(
@@ -54,6 +61,7 @@ final class HostTransactionSettlementFailureTest extends RuntimeTestCase
                 string $user,
                 string $password,
                 private readonly bool $failsDuringWrite,
+                private readonly bool $rejectsRollback,
                 private readonly PDOException $primaryFailure,
             ) {
                 parent::__construct($dsn, $user, $password, [
@@ -76,7 +84,7 @@ final class HostTransactionSettlementFailureTest extends RuntimeTestCase
             {
                 if ($this->armed && str_starts_with($statement, 'ROLLBACK TO SAVEPOINT ')) {
                     $this->rollbackAttempted = true;
-                    if ($this->failsDuringWrite) {
+                    if ($this->rejectsRollback) {
                         throw new PDOException('Injected rollback to savepoint failure');
                     }
                 }
@@ -92,13 +100,26 @@ final class HostTransactionSettlementFailureTest extends RuntimeTestCase
 
                 return parent::exec($statement);
             }
+
+            public function rollBack(): bool
+            {
+                $this->fullRollbackAttempted = true;
+                if ($this->armed && $this->rejectsRollback) {
+                    throw new PDOException('Injected whole-transaction rollback failure');
+                }
+
+                return parent::rollBack();
+            }
         };
 
         $service = ProductFactory::createProductManagementService($host, self::clock());
-        self::assertTrue($host->beginTransaction());
+        self::assertFalse($host->inTransaction());
 
         try {
-            $service->create(new CreateProductCommand('HOST-WORK'));
+            if ($hostOwnsTransaction) {
+                self::assertTrue($host->beginTransaction());
+                $service->create(new CreateProductCommand('HOST-WORK'));
+            }
             $host->armed = true;
 
             $failure = $this->assertThrows(
@@ -107,16 +128,29 @@ final class HostTransactionSettlementFailureTest extends RuntimeTestCase
             );
             self::assertSame($primaryFailure, $failure);
 
-            self::assertTrue($host->rollbackAttempted);
-            self::assertTrue($host->inTransaction(), 'The Host still owns its active transaction.');
-            self::assertSame([1, 1], self::productAndVariantCounts($host, 'HOST-WORK'));
-            self::assertSame([$pendingProducts, 0], self::productAndVariantCounts($host, 'FAILED-PRODUCT'));
+            self::assertSame($hostOwnsTransaction, $host->rollbackAttempted);
+            self::assertSame(!$hostOwnsTransaction, $host->fullRollbackAttempted);
+            self::assertTrue($host->inTransaction(), 'The driver still reports the transaction active.');
+            self::assertSame($hostOwnsTransaction ? [1, 1] : [0, 0], self::productAndVariantCounts($host, 'HOST-WORK'));
+            self::assertSame($pendingRows, self::productAndVariantCounts($host, 'FAILED-PRODUCT'));
             self::assertSame([0, 0], self::productAndVariantCounts(self::$pdo, 'FAILED-PRODUCT'));
+            $host->armed = false;
+
+            if (!$hostOwnsTransaction) {
+                // Deliberate misuse in this isolated fixture: another mutation joins the pending unit.
+                $service->create(new CreateProductCommand('LATER-WORK'));
+                self::assertTrue($host->inTransaction());
+                self::assertSame([1, 1], self::productAndVariantCounts($host, 'LATER-WORK'));
+                self::assertSame([0, 0], self::productAndVariantCounts(self::$pdo, 'LATER-WORK'));
+            }
+
             self::assertTrue($host->rollBack());
             self::assertFalse($host->inTransaction());
             self::assertSame([0, 0], self::productAndVariantCounts(self::$pdo, 'HOST-WORK'));
             self::assertSame([0, 0], self::productAndVariantCounts(self::$pdo, 'FAILED-PRODUCT'));
+            self::assertSame([0, 0], self::productAndVariantCounts(self::$pdo, 'LATER-WORK'));
         } finally {
+            $host->armed = false;
             if ($host->inTransaction()) {
                 $host->rollBack();
             }

@@ -14,7 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Compatibility changes
 
 - Pagination keeps the `ASC`/`DESC` backing values and JSON. The actual PHP case names are now `Asc`/`Desc`. Switch case-name consumers to backing values and invalidate or migrate old PHP-native serialized pages before upgrading. See [Pagination](PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
-- After a mutation throws inside a Host-owned transaction, roll back the whole transaction unless you independently confirmed local undo and safe continuation. Update catch-and-commit paths to handle the error at the outer transaction boundary. See the [Host failure rule](PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions).
+- After a mutation throws inside a Host-owned transaction, roll back the whole transaction unless you independently confirmed local undo and safe continuation. Update catch-and-commit paths to handle the error at the outer transaction boundary. In either ownership mode, retire the PDO when settlement or safe reuse cannot be confirmed and reconcile uncertain writes before retrying. See the [Host failure rule](PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions).
+
+- A locking Ordering allocation now stops after 64 unstable reads by default and raises `OrderingExecutionException` with reason `TAIL_READ_LIMIT_EXCEEDED`. Keep writers to the same Product under the aggregate lock and apply the transaction failure rule before retrying.
 
 ### Fixed
 

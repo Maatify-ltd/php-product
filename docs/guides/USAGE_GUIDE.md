@@ -143,6 +143,10 @@ $variants = $host->variants();
 - **Whole-transaction failures:** MySQL may already have ended the transaction, as with a deadlock (driver error 1213). Retry only the entire Host unit of work, after establishing a safe connection state and when that work can be replayed.
 - **Boundary:** the package leaves your transaction's final decision to you. Composition requires every participant to use the same connection. [Example 02](../../examples/02-host-transaction.php) shows the Host committing successful work and rolling back the whole transaction after a Product mutation fails.
 
+### Connection reuse after a failed mutation
+
+Apply [the connection reuse rule](../../PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions) whether the package or the Host began the transaction. After an exception from a mutation, stop using the connection until you have established the outcome and that reuse is safe. If the package began the transaction, the runner attempts rollback and preserves the original exception. If you can independently confirm that the original transaction is still active and its commit is not in doubt, roll it back and verify the connection before reuse. Otherwise retire the PDO and its aliases when settlement or reuse cannot be confirmed. Reconcile uncertain writes before retrying on a fresh connection.
+
 ## 6. Lifecycle
 
 - **Input:** a Product, Variant, Option, Option Value, Content, Image Role, or Image Assignment identity.

@@ -75,7 +75,9 @@ use PDO;
  * transaction the Host has already started on it is never committed or rolled back
  * by the package. Each mutation uses a savepoint. After a failure, the Host
  * must roll back its still-active transaction unless it independently confirms
- * local undo and that the same transaction is safe to continue.
+ * local undo and that the same transaction is safe to continue. Before reusing
+ * the connection after a failed mutation, verify its outcome and safe state in
+ * either ownership mode. Retire the PDO if settlement or reuse is uncertain.
  *
  * Every builder takes the PDO connection, which must use
  * `PDO::ERRMODE_EXCEPTION` and carries all writes of one operation, and the Host Clock, whose
