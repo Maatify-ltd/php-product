@@ -40,7 +40,7 @@ Product release candidate [`1.0.0-rc.1`](https://packagist.org/packages/maatify/
 composer require maatify/php-product:1.0.0-rc.1 maatify/php-persistence:1.0.0-rc.1
 ```
 
-Keep `minimum-stability: stable` and permit these exact pre-release versions in the consumer root. The development checkout uses Persistence `1.0.0-rc.2` under the [trial plan](docs/verification/CI_GATES.md#persistence-rc-trial-plan). See [License](#license) for the free license required before use.
+Keep `minimum-stability: stable` and permit these exact pre-release versions in the consumer root. The development checkout requires Persistence `^1.0` and [verifies the stable floor](docs/verification/CI_GATES.md#persistence-dependency-verification). See [License](#license) for the free license required before use.
 
 From the installed package, apply its schema to an empty database:
 
@@ -80,7 +80,7 @@ Start with `ProductFactory::forHost()` to configure the Host PDO and clock once.
 
 Consumer reads apply visibility rules. Management services expose lifecycle operations and explicit filters. See the [Package Reference](PRODUCT_PACKAGE_REFERENCE.md#implemented-public-api) for method signatures, behavior, and exceptions.
 
-The Host controls its transactions. The package uses savepoints for mutations inside a Host transaction. Read `getConfigurationRevision()` before loading the editor data and send that revision as `expectedRevision` when saving. The Host owns access control and request limits.
+The Host controls its transactions. The package uses savepoints for mutations inside a Host transaction. Apply the [connection reuse rule](PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions) after a failed mutation in either ownership mode. Read `getConfigurationRevision()` before loading the editor data and send that revision as `expectedRevision` when saving. The Host owns access control and request limits.
 
 ## Documentation
 

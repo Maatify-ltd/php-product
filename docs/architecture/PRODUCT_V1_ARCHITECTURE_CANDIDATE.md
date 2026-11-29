@@ -470,7 +470,7 @@ Do not add unused indexes merely because they appear in this outline; prove inde
 
 Every Product mutation that can affect Product content validity, Option/Value activation, Variant composition/status, or configuration must serialize on the Product row (or a formally equivalent package-owned aggregate lock) before checking state and applying writes. This protects postconditions from concurrent operations that would each pass a read-before-write check but collectively break the Product. Use the approved shared transaction/locking contract where applicable.
 
-Image default replacement locks the owning Product/Variant target scope and uses the database unique key as the final guard. Use a stable lock order across Product, Variant, Role, and assignment rows to reduce deadlocks; retry only where the canonical transaction contract explicitly permits it. All multi-table Product mutations are atomic locally, and the package must not commit or roll back an outer transaction it does not own.
+Image default replacement locks the owning Product/Variant target scope and uses the database unique key as the final guard. Use a stable lock order across Product, Variant, Role, and assignment rows to reduce deadlocks; retry only where the canonical transaction contract explicitly permits it. All multi-table Product mutations are atomic locally, and the package must not commit or fully roll back an outer transaction it does not own. After a mutation fails, the Host applies the failure rule in [Package Reference §1.7](../../PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions).
 
 ## 12. Query Semantics
 

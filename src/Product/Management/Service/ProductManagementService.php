@@ -38,9 +38,9 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
 /**
  * Orchestrates Product creation, management reads, status and lifecycle, and reconfiguration.
  *
- * Every mutation runs in the savepoint transaction runner, so it is atomic whoever owns the
- * transaction: the runner commits a transaction it opened and rolls back to an operation-local
- * savepoint inside a Host transaction. Graph-affecting mutations lock the Product row first,
+ * Every mutation runs in the savepoint transaction runner. The runner commits its own
+ * transaction on success and attempts operation-local cleanup inside a Host transaction.
+ * The Host settles its transaction after failure. Graph-affecting mutations lock the Product row first,
  * read the configuration under that lock, validate the resulting graph in memory, and write only
  * when the invariants hold. Storage exceptions propagate unchanged.
  *
