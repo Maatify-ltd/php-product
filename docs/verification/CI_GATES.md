@@ -178,6 +178,10 @@ no method or a method that does not exist.
   - Consumer reads of Options, Option Values, and exact-scope Image Assignments; management lists,
     Product search under any Host `sql_mode`, business-key reads, and pagination; identity and
     uniqueness under the `utf8mb4_unicode_ci` collation.
+  - Pagination ownership (`ManagementListTest`): a second connection writes between counts to
+    verify the owned page keeps one read view. Success and read failure leave the owned connection
+    idle and usable under all three `completion_type` settings. Explicit and implicit Host
+    transactions retain their ownership.
   - Image Roles and Assignments (identity, target integrity, the scope key shared with the Ordering API,
     atomic default replacement, no promotion, `restoreAsDefault()`), and a Role status
     change, deletion, or restore that leaves every assignment column unchanged.

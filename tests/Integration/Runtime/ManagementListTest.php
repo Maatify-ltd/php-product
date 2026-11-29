@@ -36,6 +36,7 @@ use Maatify\Product\Variant\Enum\VariantStatusEnum;
 use Maatify\Product\Variant\Management\Criteria\VariantListCriteriaDTO;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 
 /**
  * Management lists, search, pagination, business-key reads, and the exact image-assignment
@@ -45,10 +46,25 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class ManagementListTest extends RuntimeTestCase
 {
-    public function testAnAutocommitPageKeepsOneSnapshotAcrossCountsAndRows(): void
+    /** @return iterable<string, array{int}> */
+    public static function completionTypes(): iterable
+    {
+        yield 'no chain or release' => [0];
+        yield 'chain' => [1];
+        yield 'release' => [2];
+    }
+
+    #[DataProvider('completionTypes')]
+    public function testAnAutocommitPageKeepsOneSnapshotAcrossCountsAndRows(int $completionType): void
     {
         $this->namedProduct('BASE');
         $reader = self::connect(self::$database);
+        $reader->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        $reader->exec('SET SESSION completion_type = ' . $completionType);
+        $completion = $reader->query('SELECT @@SESSION.completion_type');
+        self::assertNotFalse($completion);
+        $configuredCompletion = $completion->fetchColumn();
+        $completion->closeCursor();
         $inserted = false;
         $afterCount = function () use (&$inserted): void {
             if (!$inserted) {
@@ -66,19 +82,64 @@ final class ManagementListTest extends RuntimeTestCase
         self::assertSame(1, $page->filtered);
         self::assertCount(1, $page->data);
         self::assertFalse($reader->inTransaction());
+        $completion = $reader->query('SELECT @@SESSION.completion_type');
+        self::assertNotFalse($completion);
+        self::assertSame($configuredCompletion, $completion->fetchColumn());
+        $completion->closeCursor();
 
-        $reader->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
         $reader->beginTransaction();
         try {
+            $products->create(new CreateProductCommand('PENDING-HOST'));
             $hostPage = $products->paginateForManagement(new ProductListCriteriaDTO(), new PageRequest(1, 20));
 
-            self::assertSame(2, $hostPage->total);
+            self::assertSame(3, $hostPage->total);
             self::assertTrue($reader->inTransaction());
+            self::assertSame(2, (int) self::scalar('SELECT COUNT(*) FROM maa_product_products'));
             $isolation = $reader->query('SELECT @@transaction_isolation');
             self::assertNotFalse($isolation);
             self::assertSame('READ-COMMITTED', $isolation->fetchColumn());
+            $isolation->closeCursor();
         } finally {
-            $reader->rollBack();
+            $reader->exec('ROLLBACK AND NO CHAIN NO RELEASE');
+        }
+        self::assertSame(2, (int) self::scalar('SELECT COUNT(*) FROM maa_product_products'));
+    }
+
+    #[DataProvider('completionTypes')]
+    public function testOwnedPageReadFailureRollsBackAndKeepsTheConnection(int $completionType): void
+    {
+        $this->namedProduct('BASE');
+        $reader = self::connect(self::$database);
+        $reader->exec('SET SESSION completion_type = ' . $completionType);
+        $primary = new RuntimeException('Injected failure after the first page count');
+        $afterCount = static function () use ($primary): never {
+            throw $primary;
+        };
+        self::assertTrue($reader->setAttribute(PDO::ATTR_STATEMENT_CLASS, [AfterCountStatement::class, [$afterCount]]));
+        $products = ProductFactory::createProductManagementService($reader, self::clock());
+
+        $failure = $this->assertThrows(
+            RuntimeException::class,
+            fn() => $products->paginateForManagement(new ProductListCriteriaDTO(), new PageRequest()),
+        );
+
+        self::assertSame($primary, $failure);
+        self::assertFalse($reader->inTransaction());
+        $probe = $reader->query('SELECT 1');
+        self::assertNotFalse($probe);
+        self::assertSame(1, (int) $probe->fetchColumn());
+        self::assertTrue($probe->closeCursor());
+
+        self::assertTrue($reader->beginTransaction());
+        try {
+            $failure = $this->assertThrows(
+                RuntimeException::class,
+                fn() => $products->paginateForManagement(new ProductListCriteriaDTO(), new PageRequest()),
+            );
+            self::assertSame($primary, $failure);
+            self::assertTrue($reader->inTransaction());
+        } finally {
+            $reader->exec('ROLLBACK AND NO CHAIN NO RELEASE');
         }
     }
 
@@ -95,6 +156,7 @@ final class ManagementListTest extends RuntimeTestCase
         $this->namedProduct('BASE');
         $reader = self::connect(self::$database);
         $reader->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $reader->exec('SET SESSION completion_type = 2');
         $reader->setAttribute(PDO::ATTR_AUTOCOMMIT, $pdoAutocommit);
         $reader->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, !$mysqlAutocommit);
         $reader->exec($mysqlAutocommit ? 'SET SESSION autocommit = 1' : 'SET SESSION autocommit = 0');
@@ -126,7 +188,7 @@ final class ManagementListTest extends RuntimeTestCase
             $count = $following->fetchColumn();
             self::assertSame($mysqlAutocommit ? 2 : 1, (int) $count);
         } finally {
-            $reader->exec('ROLLBACK');
+            $reader->exec('ROLLBACK AND NO CHAIN NO RELEASE');
         }
     }
 

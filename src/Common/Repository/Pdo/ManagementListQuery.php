@@ -145,18 +145,26 @@ final class ManagementListQuery
         }
         try {
             $page = $read();
-            if (!$pdo->commit()) {
+            // Override completion_type for this transaction end only.
+            if ($pdo->exec('COMMIT AND NO CHAIN NO RELEASE') === false) {
                 throw new ProductPersistenceException('Could not finish a consistent pagination read.');
             }
 
             return $page;
         } catch (Throwable $failure) {
-            try {
-                $pdo->rollBack();
-            } catch (Throwable) {
-                // Keep the original query or transaction failure.
-            }
+            self::tryRollBackOwnedRead($pdo);
             throw $failure;
+        }
+    }
+
+    private static function tryRollBackOwnedRead(PDO $pdo): void
+    {
+        try {
+            if ($pdo->inTransaction()) {
+                $pdo->exec('ROLLBACK AND NO CHAIN NO RELEASE');
+            }
+        } catch (Throwable) {
+            // Keep the original query or transaction failure.
         }
     }
 }
