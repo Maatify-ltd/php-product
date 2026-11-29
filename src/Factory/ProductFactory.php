@@ -73,8 +73,11 @@ use PDO;
  * The Host supplies the PDO connection to a database where `schema/product.sql`
  * has been installed, and its Clock. Every service built on one connection shares its transactions: a
  * transaction the Host has already started on it is never committed or rolled back
- * by the package; each operation runs in its own savepoint inside it, and a failed
- * operation is rolled back to that savepoint, so none of its writes reach the Host's commit.
+ * by the package. Each mutation uses a savepoint. After a failure, the Host
+ * must roll back its still-active transaction unless it independently confirms
+ * local undo and that the same transaction is safe to continue. Before reusing
+ * the connection after a failed mutation, verify its outcome and safe state in
+ * either ownership mode. Retire the PDO if settlement or reuse is uncertain.
  *
  * Every builder takes the PDO connection, which must use
  * `PDO::ERRMODE_EXCEPTION` and carries all writes of one operation, and the Host Clock, whose
@@ -102,8 +105,8 @@ final class ProductFactory
      *
      * The first operation that needs lookup rejects an unusable PDO with
      * ProductInvalidArgumentException. The rejected connection is not cached, so a later
-     * lookup can call the opener again. Failure inside a Host transaction is scoped to the
-     * operation's savepoint; the Host retains control of its transaction.
+     * lookup can call the opener again in a safe transaction context. The Host
+     * retains control of its transaction and follows the same failure rule.
      *
      * @param (callable(): PDO)|null $ownerLookup Opens the independent lookup connection on demand.
      * @throws ProductInvalidArgumentException When the Host PDO is not in exception mode.

@@ -121,8 +121,8 @@ function raceCreates(string $database, array $codes): array
 
 check(InstalledVersions::isInstalled('maatify/php-product'), 'package is installed through Composer');
 check(InstalledVersions::isInstalled('maatify/php-persistence'), 'successor Persistence is installed');
-check(InstalledVersions::getPrettyVersion('maatify/php-persistence') === 'v1.0.0-rc.2', 'Persistence resolves to the exact trial RC');
-check(InstalledVersions::getReference('maatify/php-persistence') === '71dc61548e48fd053376db69149a00bc87069b70', 'Persistence matches the verified published revision');
+check(InstalledVersions::getPrettyVersion('maatify/php-persistence') === 'v1.0.0', 'Persistence resolves to the exact supported stable floor');
+check(InstalledVersions::getReference('maatify/php-persistence') === 'c6aeab8863aa34a43387d0698c42e50841cfa263', 'Persistence matches the verified published revision');
 check(!InstalledVersions::isInstalled('maatify/persistence'), 'legacy Persistence is absent');
 $installPath = InstalledVersions::getInstallPath('maatify/php-product');
 check(is_string($installPath) && is_dir($installPath), 'installed package path exists');

@@ -30,8 +30,8 @@ use Maatify\Product\Variant\Exception\VariantNotFoundException;
  *
  * Every mutation runs through the savepoint transaction runner: it owns and commits a
  * transaction when none is active, and inside a Host transaction on the same connection it
- * runs in an operation-local savepoint that is rolled back on failure, so a failed call leaves
- * none of its writes behind and never commits or rolls back the Host transaction. Every
+ * uses an operation-local savepoint. After failure, the Host must roll back
+ * its still-active transaction unless it confirms local undo and safe continuation independently. Every
  * mutation that can affect the Product graph takes the Product row lock before reading state.
  */
 interface ProductManagementServiceInterface
@@ -39,8 +39,8 @@ interface ProductManagementServiceInterface
     /**
      * Creates an inactive Product together with its single active empty-composition Variant.
      *
-     * Both rows are written atomically: either both exist or neither does, whoever
-     * owns the transaction. The operation is not idempotent; repeating it with the same code conflicts.
+     * Both writes use the same transaction. The Host follows the failure rule above
+     * before committing its own transaction. Repeating the same code conflicts.
      * It performs no Pricing, Inventory, or other cross-domain work.
      *
      * @throws ProductCodeAlreadyExistsException When the code is already reserved, including by a soft-deleted Product.
@@ -109,7 +109,8 @@ interface ProductManagementServiceInterface
      * must name that Variant through `reuseVariantId`; it is then reactivated or restored and
      * revalidated inside the same operation. A new composition becomes a new active Variant.
      * The transition to a simple Product reuses the original empty-composition Variant and never
-     * creates a second one. Every failure rejects the whole operation.
+     * creates a second one. When a call fails, the Host follows the transaction
+     * failure rule above.
      *
      * The command is validated when it is constructed: a non-positive identity or a repeated Option,
      * Value, composition, or reuse identity raises `ProductInvalidArgumentException` there, before

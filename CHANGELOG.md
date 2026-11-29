@@ -8,8 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Move the development checkout and its consumer harness to Persistence `1.0.0-rc.2`.
+- Require published Persistence Stable `^1.0` and verify the `1.0.0` floor in the consumer harness. Update any application-level Persistence trial pin and re-resolve the application lockfile. See [application upgrades](docs/verification/CI_GATES.md#persistence-dependency-verification).
 - Evaluate Product visibility once per query and scope metadata-only writes to their owner and target rows.
+
+### Compatibility changes
+
+- Pagination keeps the `ASC`/`DESC` backing values and JSON. The actual PHP case names are now `Asc`/`Desc`. Switch case-name consumers to backing values and invalidate or migrate old PHP-native serialized pages before upgrading. See [Pagination](PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
+- After a mutation throws inside a Host-owned transaction, roll back the whole transaction unless you independently confirmed local undo and safe continuation. Update catch-and-commit paths to handle the error at the outer transaction boundary. In either ownership mode, retire the PDO when settlement or safe reuse cannot be confirmed and reconcile uncertain writes before retrying. See the [Host failure rule](PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions).
+- If a zero-row Ordering move cannot finish settling its nested savepoint, Persistence Stable forwards the original PDO exception or raises `TransactionExecutionException` when PDO returns `false`. With acknowledged settlement, the zero-row result still raises `ProductPersistenceException` in Product. Update callers that catch only `ProductPersistenceException` and follow the transaction failure rule before retry or connection reuse. [Host upgrade steps](docs/guides/USAGE_GUIDE.md#upgrading-ordering-to-persistence-stable).
+- Ordering allocation through `getNextPositionForUpdate()` stops after 64 locking tail reads by default when no two consecutive reads agree. It raises `OrderingExecutionException` with reason `TAIL_READ_LIMIT_EXCEEDED`. The first Variant of a new Product uses the plain next-position read. Keep writers to the same Product under the aggregate lock and apply the transaction failure rule before retrying.
 
 ### Fixed
 

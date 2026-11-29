@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Maatify\Product\Tests\Integration\Runtime;
 
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
+use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
+use Maatify\PhpPersistence\Pagination\Enum\SortDirectionEnum;
 use Maatify\Product\Common\Enum\ProductDeletedStateEnum;
 use Maatify\Product\Common\Exception\ProductInvalidArgumentException;
 use Maatify\Product\Factory\ProductFactory;
@@ -24,6 +26,7 @@ use Maatify\Product\Option\Management\Criteria\OptionListCriteriaDTO;
 use Maatify\Product\OptionValue\Enum\OptionValueStatusEnum;
 use Maatify\Product\OptionValue\Management\Command\CreateOptionValueCommand;
 use Maatify\Product\OptionValue\Management\Criteria\OptionValueListCriteriaDTO;
+use Maatify\Product\Product\DTO\ProductDTO;
 use Maatify\Product\Product\Enum\ProductStatusEnum;
 use Maatify\Product\Product\Exception\ProductNotFoundException;
 use Maatify\Product\Product\Management\Command\CreateProductCommand;
@@ -182,6 +185,32 @@ final class ManagementListTest extends RuntimeTestCase
         $this->assertThrows(ProductNotFoundException::class, fn() => $service->getByCodeForManagement('ALPHA', ProductDeletedStateEnum::DELETED_ONLY));
         $this->assertThrows(ProductNotFoundException::class, fn() => $service->getByCodeForManagement('missing'));
         $this->assertThrows(ProductInvalidArgumentException::class, fn() => $service->getByCodeForManagement(' '));
+    }
+
+    public function testProductPagesKeepThePublicSortDirectionInRowsAndMetadata(): void
+    {
+        $service = $this->productManagementService();
+        $service->create(new CreateProductCommand('BETA'));
+        $service->create(new CreateProductCommand('ALPHA'));
+
+        foreach ([
+            ['ASC', SortDirectionEnum::ASC, ['ALPHA', 'BETA']],
+            ['DESC', SortDirectionEnum::DESC, ['BETA', 'ALPHA']],
+        ] as [$sortDirection, $enum, $codes]) {
+            $page = $service->paginateForManagement(
+                new ProductListCriteriaDTO(),
+                new PageRequest(sortBy: 'code', sortDirection: $sortDirection),
+            );
+
+            self::assertSame(PageResultDTO::class, $page::class);
+            self::assertSame($enum, $page->sortDirection);
+            self::assertSame($sortDirection, $page->sortDirection->value);
+            self::assertSame($codes, array_map(static fn(ProductDTO $product): string => $product->code, $page->data));
+
+            $array = $page->toArray();
+            self::assertSame($sortDirection, $array['pagination']['sort_direction']);
+            self::assertSame(json_encode($array, JSON_THROW_ON_ERROR), json_encode($page, JSON_THROW_ON_ERROR));
+        }
     }
 
     public function testVariantsArePaginatedWithTheListFilters(): void
