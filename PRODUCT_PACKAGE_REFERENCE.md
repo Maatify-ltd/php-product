@@ -219,8 +219,13 @@ Entities with persistent ordering: Option (scope: Product), Option Value (scope:
 - **Content.** The management Content list is bounded by `maxResults` (1 to 100, default 100). The paginated management Content read uses `PdoPaginator` with 20 records per page by default, 1 to 100, the sort whitelist `language_code` (default, ascending), `id`, `created_at`, `updated_at`, and `id` ascending as the tie-breaker; the total and filtered counts use the same filter as the data, and `maxResults` does not apply to it.
 
 A paginated count and row selection use one read-only repeatable-read snapshot when the
-MySQL session has autocommit enabled and no transaction is active. With an active transaction
-or session autocommit disabled, Product leaves transaction control and isolation with the Host.
+MySQL session has autocommit enabled and no transaction is active. Product ends this
+owned read without chaining a transaction or releasing the session, preserving the
+session's `completion_type`. On a read or completion failure, Product preserves the
+original exception and attempts to roll back the owned transaction if it still appears
+active. If cleanup is uncertain, confirm the connection state before reuse.
+With an active transaction or session autocommit disabled, Product leaves transaction
+control and isolation with the Host.
 A Host that needs one snapshot across the page's queries must use repeatable-read semantics
 for its transaction.
 

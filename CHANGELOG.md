@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Preserve clock instants during repeated local hours using UTC `DATETIME(6)`, and reject malformed stored timestamps. Use the [fresh schema](schema/README.md#install) that ships with this release candidate.
 - Preserve typed duplicate conflicts with localized MySQL diagnostics.
 - Keep page counts and row selection consistent on autocommit connections, and bound concurrency-test worker waits.
+- Finish Product-owned pagination reads without starting a new transaction or closing the PDO session, including when the Host sets MySQL `completion_type` to chain or release.
 
 ## [1.0.0-rc.1] - 2026-11-14
 
