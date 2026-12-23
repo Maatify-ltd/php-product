@@ -63,7 +63,7 @@ Consumer Harness separately.
   at `2b8c10cd4d969d104c424d87b6f5a9cb4425285c`. The published tag and the source
   and dist references in Packagist metadata identify that commit.
 - **Consumer Harness.** Run `composer verify:consumer` from the checkout.
-  The [Composer fixture](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/consumer-verification/composer.json.template)
+  The [Composer fixture](https://github.com/Maatify-ltd/php-product/blob/04dfc4a60c2b15437d191dae1b2e8c9d9a02f440/consumer-verification/composer.json.template)
   installs Product through a path repository and requests exactly Persistence
   `1.2.0` to exercise the floor. It verifies the installed version and revision,
   the absence of the legacy dependency, and the public pagination response from
