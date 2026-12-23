@@ -79,6 +79,17 @@ final class ConsumerPaginationTest extends RuntimeTestCase
         );
     }
 
+    /**
+     * Product eligibility is evaluated once per page query, not again for every candidate Variant (#22).
+     * At this size MySQL 8.0.46 reads about 62 rows per Variant, and about 2,550 with per-Variant evaluation.
+     */
+    public function testAVariantPageDoesNotRepeatTheProductEligibilityForEveryVariant(): void
+    {
+        $size = 64;
+
+        self::assertLessThan(250 * $size, $this->variantPageRowReads('PAGE-READS', $size));
+    }
+
     public function testImagesArePagedWithinOneExactScopeWithoutCountingDeletedRows(): void
     {
         $product = $this->namedProduct('PAGED-IMAGES')->productId;
@@ -100,6 +111,44 @@ final class ConsumerPaginationTest extends RuntimeTestCase
             $reader->paginateVisibleByExactScope(new ImageAssignmentExactScopeCriteriaDTO($product, null, null, null, null, maxResults: 1), new PageRequest(2, 100)),
             [...array_slice($ids, 1), $ids[0]],
         );
+    }
+
+    /** Storage-engine row reads of one consumer page over a Product with the given number of active Variants. */
+    private function variantPageRowReads(string $code, int $size): int
+    {
+        $product = $this->namedProduct($code)->productId;
+        $option = $this->preparedOption($product, 'option', 'Option');
+        $values = [];
+        $targets = [];
+        for ($i = 1; $i <= $size; ++$i) {
+            $value = $this->preparedValue($option, 'value-' . $i, 'Value ' . $i);
+            $values[] = $value;
+            $targets[] = [[[$option, $value]]];
+        }
+        $this->productManagementService()->reconfigure($this->reconfiguration($product, [$option => $values], $targets));
+        $this->activateProduct($product);
+        $reader = $this->variantConsumerService();
+
+        $before = self::rowReads();
+        $page = $reader->paginateByProductId($product, new PageRequest(1, 20));
+        $reads = self::rowReads() - $before;
+        self::assertSame([$size, $size, min(20, $size)], [$page->total, $page->filtered, count($page->data)]);
+
+        return $reads;
+    }
+
+    private static function rowReads(): int
+    {
+        $statement = self::$pdo->query("SHOW SESSION STATUS LIKE 'Handler_read%'");
+        self::assertNotFalse($statement);
+        $reads = 0;
+        foreach ($statement->fetchAll() as $row) {
+            self::assertIsArray($row);
+            self::assertIsNumeric($row[1] ?? null);
+            $reads += (int) $row[1];
+        }
+
+        return $reads;
     }
 
     /**

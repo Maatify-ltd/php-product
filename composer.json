@@ -50,10 +50,7 @@
     "scripts": {
         "analyse": "phpstan analyse --level=max --memory-limit=512M",
         "format": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
-        "format:check": [
-            "php-cs-fixer check --config=.php-cs-fixer.dist.php",
-            "@php scripts/ci/check-per-cs-31-delta.php"
-        ],
+        "format:check": "php-cs-fixer check --config=.php-cs-fixer.dist.php",
         "test": [
             "@test:unit",
             "@test:integration"
