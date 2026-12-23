@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Require published Persistence Stable `^1.0` and verify the `1.0.0` floor in the consumer harness. Update any application-level Persistence trial pin and re-resolve the application lockfile. See [application upgrades](docs/verification/CI_GATES.md#persistence-dependency-verification).
+- Keep the pinned engineering standards out of the distributed Git and Composer archives.
 - Evaluate Product visibility once per query and scope metadata-only writes to their owner and target rows.
 
 ### Compatibility changes

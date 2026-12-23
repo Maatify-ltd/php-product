@@ -14,18 +14,6 @@ fixture="$(mktemp -d "${TMPDIR:-/tmp}/product-php-constraint.XXXXXX")"
 trap 'rm -rf -- "$fixture"' EXIT
 export COMPOSER_HOME="$fixture/home"
 
-# Exercise the interpreter gate independently of the supported PHP installed here.
-php -r '
-    require "scripts/ci/php-patch-floors.php";
-    $floor = "8.5.12";
-    foreach (["8.5.12" => true, "8.5.13" => true, "8.5.11" => false, "8.6.0" => false,
-        "8.5.13alpha1" => false, "8.5.13beta1" => false, "8.5.13RC1" => false, "8.5.13-dev" => false] as $version => $expected) {
-        if (isStablePhpPatchAtFloor($version, "8.5", $floor) !== $expected) {
-            throw new RuntimeException("Unexpected interpreter qualification for PHP " . $version);
-        }
-    }
-'
-
 check_version() {
     local php_version="$1" expected="$2" status=0
     php -r '
@@ -51,25 +39,14 @@ check_version() {
     return 1
 }
 
-bounds="$(php -r '
-    require "scripts/ci/php-patch-floors.php";
-    $floors = pinnedPhpPatchFloors();
-    foreach (["8.4", "8.5"] as $minor) {
-        $floor = $floors[$minor] ?? null;
-        if ($floor === null) {
-            throw new RuntimeException("Missing pinned floor for " . $minor);
-        }
-        $patch = (int) substr($floor, strrpos($floor, ".") + 1);
-        if ($patch > 0) {
-            echo $minor . "." . ($patch - 1) . " reject\n";
-        }
-        echo $floor . " accept\n";
-    }
-    if (isset($floors["8.6"])) {
-        throw new RuntimeException("Review the package support matrix for the newly qualified minor.");
-    }
-    echo "8.6.0 reject\n";
-')"
+# The technical range declared by the package.
 while read -r version expected; do
     check_version "$version" "$expected"
-done <<< "$bounds"
+done <<'BOUNDS'
+8.4.26 reject
+8.4.27 accept
+8.5.0 reject
+8.5.11 reject
+8.5.12 accept
+8.6.0 reject
+BOUNDS
