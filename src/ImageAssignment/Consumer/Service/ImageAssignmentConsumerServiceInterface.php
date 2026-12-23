@@ -32,7 +32,15 @@ interface ImageAssignmentConsumerServiceInterface
      * Returns a page with the same visibility and order as listVisibleByExactScope().
      * Uses only the page and page size from the request. Counts include visible rows only.
      * The scope criteria’s maxResults applies only to the unpaginated read.
+     *
+     * Follow *Paginated reads* on {@see \Maatify\Product\Factory\ProductFactory}: it states which connections are
+     * accepted and when to stop using the connection after a failure.
+     *
      * @return PageResultDTO<ImageAssignmentDTO>
+     *
+     * @throws \Maatify\Product\Common\Exception\ProductPersistenceException When a stored row is invalid. The read had already started.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationQueryException When the connection is not accepted. No SQL was sent.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException When the read or its end cannot be confirmed.
      */
     public function paginateVisibleByExactScope(ImageAssignmentExactScopeCriteriaDTO $criteria, PageRequest $request): PageResultDTO;
 }

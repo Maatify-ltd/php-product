@@ -33,14 +33,18 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
-      - name: Verify Installed PHP Patch Floor
-        run: php scripts/ci/check-php-patch-floor.php "8.4"
+      - name: Verify Installed PHP Interpreter
+        run: php scripts/ci/check-php-interpreter.php "8.4"
       - name: Composer Validate
         run: composer validate --strict
       - name: Verify PHP Constraint Boundaries
         run: bash scripts/ci/check-php-constraint.sh
-      - name: Verify Git and Composer Archive Contents
-        run: bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)"
+      - name: Self-Test Release Artifact Gates
+        run: bash scripts/ci/test-release-artifact-gates.sh
+      - name: Verify Git and Composer Archives for the Release Target
+        env:
+          RELEASE_TARGET: 1.0.0-rc.2
+        run: bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)" "$RELEASE_TARGET"
 
   php-syntax:
     name: PHP Syntax Check
@@ -54,28 +58,36 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
-      - name: Verify Installed PHP Patch Floor
-        run: php scripts/ci/check-php-patch-floor.php "8.4"
+      - name: Verify Installed PHP Interpreter
+        run: php scripts/ci/check-php-interpreter.php "8.4"
       - name: Check Syntax
         run: bash scripts/ci/check-php-syntax.sh
 
   static-analysis:
-    name: Static Analysis (PHPStan)
+    name: Static Analysis (PHPStan, PHP ${{ matrix.php }})
     timeout-minutes: 10
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
     steps:
       - name: Checkout Code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           coverage: none
           extensions: pdo_mysql
-      - name: Verify Installed PHP Patch Floor
-        run: php scripts/ci/check-php-patch-floor.php "8.4"
-      - name: Install Dependencies
-        run: composer update --no-interaction --prefer-dist --no-progress
+      - name: Verify Installed PHP Interpreter
+        run: php scripts/ci/check-php-interpreter.php "${{ matrix.php }}"
+      - name: Install Latest Compatible Dependencies on the Actual PHP Platform
+        run: |
+          set -euo pipefail
+          composer config --unset platform.php
+          composer update --no-interaction --prefer-dist --no-progress
+          composer show maatify/php-persistence | grep '^versions'
       - name: Verify Autoload and Platform
         run: |
           set -euo pipefail
@@ -85,7 +97,7 @@ jobs:
         run: composer analyse
 
   coding-style:
-    name: PHP Coding Style (PER 3.1)
+    name: PHP Coding Style
     timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
@@ -97,8 +109,8 @@ jobs:
           php-version: '8.5'
           coverage: none
           extensions: mbstring
-      - name: Verify Installed PHP Patch Floor
-        run: php scripts/ci/check-php-patch-floor.php "8.5"
+      - name: Verify Installed PHP Interpreter
+        run: php scripts/ci/check-php-interpreter.php "8.5"
       - name: Install Dependencies
         run: composer update --no-interaction --prefer-dist --no-progress
       - name: Verify Platform
@@ -123,10 +135,14 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
           extensions: pdo_mysql
-      - name: Verify Installed PHP Patch Floor
-        run: php scripts/ci/check-php-patch-floor.php "${{ matrix.php }}"
-      - name: Install Dependencies
-        run: composer update --no-interaction --prefer-dist --no-progress
+      - name: Verify Installed PHP Interpreter
+        run: php scripts/ci/check-php-interpreter.php "${{ matrix.php }}"
+      - name: Install Latest Compatible Dependencies on the Actual PHP Platform
+        run: |
+          set -euo pipefail
+          composer config --unset platform.php
+          composer update --no-interaction --prefer-dist --no-progress
+          composer show maatify/php-persistence | grep '^versions'
       - name: Verify Autoload and Platform
         run: |
           set -euo pipefail
@@ -153,10 +169,14 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
           extensions: pdo_mysql
-      - name: Verify Installed PHP Patch Floor
-        run: php scripts/ci/check-php-patch-floor.php "${{ matrix.php }}"
-      - name: Install Dependencies
-        run: composer update --no-interaction --prefer-dist --no-progress
+      - name: Verify Installed PHP Interpreter
+        run: php scripts/ci/check-php-interpreter.php "${{ matrix.php }}"
+      - name: Install Latest Compatible Dependencies on the Actual PHP Platform
+        run: |
+          set -euo pipefail
+          composer config --unset platform.php
+          composer update --no-interaction --prefer-dist --no-progress
+          composer show maatify/php-persistence | grep '^versions'
       - name: Verify Autoload and Platform
         run: |
           set -euo pipefail
@@ -180,8 +200,8 @@ jobs:
           php-version: '8.4'
           coverage: none
           extensions: pdo_mysql
-      - name: Verify Installed PHP Patch Floor
-        run: php scripts/ci/check-php-patch-floor.php "8.4"
+      - name: Verify Installed PHP Interpreter
+        run: php scripts/ci/check-php-interpreter.php "8.4"
       - name: Install Lowest Dependencies
         run: composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
       - name: Verify Autoload and Platform
@@ -208,8 +228,8 @@ jobs:
           php-version: '8.4'
           coverage: none
           tools: composer:2.10.3
-      - name: Verify Installed PHP Patch Floor
-        run: php scripts/ci/check-php-patch-floor.php "8.4"
+      - name: Verify Installed PHP Interpreter
+        run: php scripts/ci/check-php-interpreter.php "8.4"
       - name: Install Dependencies
         run: composer update --no-interaction --prefer-dist --no-progress
       - name: Verify Platform and Audit
@@ -231,8 +251,8 @@ jobs:
           php-version: '8.4'
           coverage: none
           extensions: pdo_mysql
-      - name: Verify Installed PHP Patch Floor
-        run: php scripts/ci/check-php-patch-floor.php "8.4"
+      - name: Verify Installed PHP Interpreter
+        run: php scripts/ci/check-php-interpreter.php "8.4"
       - name: Run Consumer Verification Harness
         run: composer verify:consumer
 

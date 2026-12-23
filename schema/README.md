@@ -123,6 +123,6 @@ The schema is verified against a real MySQL server by the repository-owned
 Integration suite (`tests/Integration/Schema/`, PHPUnit) and the Consumer
 Verification Harness (`consumer-verification/`). Both run through
 `composer test:integration` and `composer verify:consumer`, provision MySQL from
-the single [`docker-compose.yml`](../docker-compose.yml), and run in CI. Commands,
+the single [`docker-compose.yml`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docker-compose.yml), and run in CI. Commands,
 prerequisites, the local-to-CI mapping, and the current limits are in
 [`docs/verification/CI_GATES.md`](../docs/verification/CI_GATES.md).

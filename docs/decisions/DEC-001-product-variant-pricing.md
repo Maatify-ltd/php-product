@@ -68,7 +68,7 @@ The project Owner formally approved the following decision on 2026-10-11:
 
 - Requires formal reconciliation between the Pricing library contract (`php-pricing`), the Catalog architecture document, and umbrella rules before complete Catalog sellability can be claimed.
 - Customer account type mapping to pricing contexts and coordination of Pricing library calls remain the responsibility of the Catalog coordinator or Host Application.
-- The architecture candidate document (`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`) remains classified as `Architecture Candidate` until the remaining Owner decision gates are resolved.
+- The architecture document (`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`) carries this decision in §7 and §20. The other Owner decision gates are resolved by `DEC-002` through `DEC-006`, and `DEC-007` authorizes the start of implementation.
 
 ---
 
@@ -80,4 +80,4 @@ This decision is strictly confined to adopting the Variant as the reference pric
 - Discount rules, promotion vouchers, taxes, and shipping fees.
 - Schema and API design for Price Lists in `php-pricing`.
 - Public or internal API specifics of the `php-pricing` library.
-- Resolution of the remaining Owner decision gates.
+- The concerns of the other Owner decision gates, which their own decision records resolve.

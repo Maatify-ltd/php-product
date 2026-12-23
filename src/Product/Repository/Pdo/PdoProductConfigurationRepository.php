@@ -124,7 +124,7 @@ final readonly class PdoProductConfigurationRepository implements ProductConfigu
         for ($offset = 0; $offset < $variantCount; $offset += self::ID_BATCH_SIZE) {
             $batch = [];
             $end = min($offset + self::ID_BATCH_SIZE, $variantCount);
-            for ($index = $offset; $index < $end; ++$index) {
+            foreach (range($offset, $end - 1) as $index) {
                 $row = $variantRows[$index];
                 unset($variantRows[$index]);
                 $batch[RowHydrator::positiveInt($row, 'id')] = $row;

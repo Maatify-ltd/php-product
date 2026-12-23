@@ -64,7 +64,7 @@ The project Owner formally approved the following decision on 2026-10-11:
 
 - The Catalog orchestration contract must reflect that inventory verification is optional and governed by the fulfillment model of each Variant; absence of an inventory record does not block selling items that do not require tracking.
 - Validating available quantity (when applicable) is the responsibility of the Catalog coordinator in integration with the inventory domain, not via methods in `php-product`.
-- The architecture candidate document (`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`) remains classified as `Architecture Candidate` until the remaining Owner decision gates are resolved.
+- The architecture document (`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`) carries this decision in §8.1 and §20. The other Owner decision gates are resolved by `DEC-001` and `DEC-003` through `DEC-006`, and `DEC-007` authorizes the start of implementation.
 
 ---
 
@@ -76,4 +76,4 @@ This decision is strictly confined to Product not owning inventory data and not 
 - Reservation policies and stock ledger mechanisms.
 - Availability definitions and out-of-stock handling policies.
 - Integration specifics with external suppliers or fulfillment providers.
-- Resolution of the remaining Owner decision gates.
+- The concerns of the other Owner decision gates, which their own decision records resolve.

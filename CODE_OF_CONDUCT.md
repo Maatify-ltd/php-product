@@ -1,7 +1,7 @@
 # Code of Conduct — maatify/php-product
 
 [![Maatify PHP Product](https://img.shields.io/badge/Maatify-PHP_Product-blue?style=for-the-badge)](https://github.com/Maatify-ltd/php-product)
-[![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-9C27B0?style=for-the-badge)](https://github.com/Maatify)
+[![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-9C27B0?style=for-the-badge)](https://github.com/Maatify-ltd)
 
 Treat contributors and maintainers with respect. Discuss technical disagreements constructively, give specific feedback, and respect other people's privacy. Harassment, threats, discriminatory language, personal attacks, and sharing private information without consent are unacceptable.
 

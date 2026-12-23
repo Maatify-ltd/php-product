@@ -28,7 +28,7 @@ for run in 1 2; do
         cp -R "$ROOT/consumer-verification/." "$consumer_root/" || exit $?
         sed "s|__PACKAGE_ROOT__|$ROOT|g" "$consumer_root/composer.json.template" > "$consumer_root/composer.json" || exit $?
         cd "$consumer_root" || exit $?
-        # The fixture permits the Product path package and the exact Persistence RC individually.
+        # The fixture permits the Product path package and pins the Persistence stable floor.
         composer validate --strict --no-check-all || exit $?
         COMPOSER_HOME="$consumer_root/.composer-home" COMPOSER_CACHE_DIR="$consumer_root/.composer-cache" \
             composer update --no-interaction --prefer-dist --no-progress || exit $?

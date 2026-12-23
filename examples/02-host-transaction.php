@@ -6,8 +6,8 @@
  * Input -> Public Call -> Result -> Boundary:
  *  - Input:    the Host opens its own transaction on the PDO connection it gave the factory.
  *  - Calls:    ProductManagementServiceInterface::create() inside that transaction.
- *  - Result:   a successful create is committed or rolled back by the Host; a failed create
- *              leaves none of its writes in the Host transaction.
+ *  - Result:   the Host commits its successful unit of work and rolls back the entire
+ *              transaction when a Product call fails.
  *  - Boundary: the package never commits or rolls back a transaction it did not start.
  *              Composition requires every participant to use that one connection.
  *
@@ -45,19 +45,41 @@ $products = ProductFactory::createProductManagementService($pdo, new SystemClock
 $first = 'HOST-TX-' . bin2hex(random_bytes(4));
 $second = 'HOST-TX-' . bin2hex(random_bytes(4));
 
-// The Host owns this transaction; the package joins it and never ends it.
-$pdo->beginTransaction();
-$products->create(new CreateProductCommand($first));
+$runHostTransaction = static function (Closure $work) use ($pdo): void {
+    if (!$pdo->beginTransaction()) {
+        throw new RuntimeException('The Host could not start its transaction.');
+    }
+
+    try {
+        $work();
+    } catch (Throwable $failure) {
+        // The original error does not confirm that the operation's savepoint was rolled back.
+        // Abort this standalone program if rollback fails. A Host with a pool must retire that PDO.
+        if ($pdo->inTransaction() && !$pdo->rollBack()) {
+            throw new RuntimeException('The Host could not confirm rollback.', previous: $failure);
+        }
+
+        throw $failure;
+    }
+
+    if (!$pdo->commit()) {
+        throw new RuntimeException('The Host could not confirm commit.');
+    }
+};
+
+$runHostTransaction(static function () use ($products, $first): void {
+    $products->create(new CreateProductCommand($first));
+});
 
 try {
-    // A failing call: the code is already used by the first create in this same transaction.
-    $products->create(new CreateProductCommand(strtolower($first)));
+    $runHostTransaction(static function () use ($products, $second): void {
+        $products->create(new CreateProductCommand($second));
+        $products->create(new CreateProductCommand(strtolower($second)));
+    });
+    throw new RuntimeException('Expected a duplicate Product code.');
 } catch (ProductCodeAlreadyExistsException) {
-    echo "duplicate rejected; the Host transaction is still active: " . ($pdo->inTransaction() ? 'yes' : 'no') . "\n";
+    echo "duplicate rejected; the Host rolled back its whole transaction\n";
 }
-
-$products->create(new CreateProductCommand($second));
-$pdo->commit();
 
 $products_count = $pdo->prepare('SELECT COUNT(*) FROM maa_product_products WHERE code IN (?, ?)');
 $products_count->execute([$first, $second]);
@@ -69,9 +91,9 @@ $committedProducts = (int) $products_count->fetchColumn();
 $committedVariants = (int) $variants_count->fetchColumn();
 echo "committed products: {$committedProducts}, variants: {$committedVariants}\n";
 
-// Every committed Product has its Variant, and the failed call left nothing behind.
-if ($committedProducts !== 2 || $committedVariants !== 2) {
-    throw new RuntimeException('Expected exactly two committed Products with one Variant each.');
+// Only the first transaction survives, with both its Product and Variant.
+if ($committedProducts !== 1 || $committedVariants !== 1) {
+    throw new RuntimeException('Expected one committed Product and its Variant.');
 }
 
 echo "OK: example 02 completed\n";

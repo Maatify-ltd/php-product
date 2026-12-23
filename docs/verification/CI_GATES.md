@@ -3,8 +3,8 @@
 This document maps every required CI gate to the local command that runs the same
 verification contract. The governing contracts are `std-ci-workflow` (§2.1, §8,
 §11, §16, §19), `std-testing` (§3.2, §3.4), and `std-composer-package` (§21), as
-pinned in [`STANDARDS_MANIFEST.md`](../php-engineering-standards/STANDARDS_MANIFEST.md).
-The workflow is [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml); branch
+pinned in [`STANDARDS_MANIFEST.md`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/STANDARDS_MANIFEST.md).
+The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/7d46d06e84ed83189f1e2e797d6dc6b2d087344f/.github/workflows/ci.yml); branch
 protection should require only the stable `Final Gate` job.
 
 ## Prerequisites
@@ -20,89 +20,158 @@ composer update --no-interaction --prefer-dist --no-progress
 `composer.lock` is not committed. No credential is stored: every run generates a
 random, run-scoped database password.
 
-## Release artifact contents
+## Release artifact verification
 
-Run the structural archive check against the exact committed tree under review:
+Run the archive check against the exact committed tree and the exact release target:
 
 ```bash
-bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)"
+bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)" 1.0.0-rc.2
 ```
 
 The check generates Git and Composer archives from a clean checkout of that SHA.
 It compares the distributed runtime, schema, examples, and required consumer
-documents against the commit, and rejects unexpected paths and private keys.
-The Composer Validate job also runs this check and records the checked-out SHA.
-Record the command result with the candidate SHA. This is the structural part of
-Release Artifact Verification under [CI Workflow §2.5](../php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification).
-Once an exact release target is approved, the qualification also needs review of
-the target identity and install command, the undated changelog section, SECURITY
-lifecycle and support claims, and the approved delivery policy at the qualifying
-SHA. After authorized publication, verify the exact version and actual install
-mode from the approved Composer channel in a clean external root under §2.6.
+documents against the commit, and rejects unexpected paths and private keys. It then
+checks the release documents inside each archive and prints the target, the SHA, the
+archive hash, and a result for each identifier. The Composer Validate job runs the same
+command. Without a target the command checks the archive contents only.
+
+This is the mechanical part of Release Artifact Verification under
+[CI Workflow §2.5](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification):
+
+| Identifier | Mechanical check | Lead review |
+|---|---|---|
+| `RP-MANIFEST` | `composer.json` names this package and declares no other version | Not required |
+| `RP-FILES`, `RP-DIST` | Required files match the commit and nothing unexpected is present, in both archives | Not required |
+| `RP-ID-TARGET` | README, Package Reference, and `llms.txt` state this target and no other | Required |
+| `RP-INSTALL` | Every README install command requires this exact version | Required |
+| `RP-SEC-LIFECYCLE` | `SECURITY.md` states this target and lists it in no support table | Required |
+| `RP-CL-STRUCT` | One undated section for the target, above the earlier releases and without a release link | Not required |
+| `RP-NO-FALSE-PUB`, `RP-TIME-SCOPE`, `RP-CL-SEMANTIC` | None | Required |
+
+After both archives pass, the command prints one `evidence file` line for each release-facing
+file in each archive, with the target, the SHA, and the file hash. Keep the complete output
+of the run on the qualifying `main` commit:
+
+```bash
+bash scripts/ci/check-artifact-contents.sh <qualified SHA> 1.0.0-rc.2 > release-evidence.txt
+```
+
+Post those lines in the release work record together with the CI run. Once the Lead has
+recorded acceptance for that target and SHA, add the link to it as one more line:
+
+```text
+evidence acceptance target=1.0.0-rc.2 sha=<qualified SHA> record=<link to the Lead acceptance>
+```
+
+A passing command does not qualify a release. Qualification needs the Lead's recorded
+review on the same SHA and target, and Full Applicable CI on the actual `main` commit.
+`RELEASE_TARGET` in the workflow names the target. The change that adds the publication
+date to the live changelog must also remove that target, or move the check to the release
+tag as a historical check under §2.5.4.
+
+`bash scripts/ci/test-release-artifact-gates.sh` tests this command and the published
+artifact command below in a throwaway package, offline: each wrong file, claim, or
+installed artifact must be rejected for its own reason.
 
 ## Published artifact verification
 
 Run the maintained command on a supported PHP runtime with Composer and the qualified Git tag
-available in the clone. Pass additional exact prerelease requirements needed by the published
-version. For the published Product RC.1:
+available in the clone. After Product `1.0.0-rc.2` is published, pass its tag's qualified SHA and
+the retained evidence file described above. Additional exact prerelease requirements of the
+published version can follow:
 
 ```bash
-bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.1 40d2047b7f4228e8c80c131a790e43df9675ed76 \
-  'maatify/php-persistence:1.0.0-rc.1'
+bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.2 <qualified SHA> release-evidence.txt
 ```
 
-The command checks the tag, installs through an isolated Composer home and cache, records the
-actual installation mode and references, and verifies the complete installed tree against the
-qualified archive. Keep this check's output with the publication evidence and run the runtime
-Consumer Harness separately.
+Packagist serves the GitHub archive of the tagged commit, so the qualified Git archive is the
+expected representation. Before it installs anything, the command requires that:
 
-## Persistence RC trial plan
+- the tag identifies the qualified SHA;
+- the evidence has every release-facing file of both archives for this target and SHA, and
+  each hash matches the qualified Git archive;
+- the evidence has one acceptance reference for the same target and SHA, and no conflicting line.
+  The command checks that the reference is recorded. It does not judge the review.
 
-The development checkout uses the successor `maatify/php-persistence` package.
-The exact RC and the checks for changing it are listed below.
+It then installs through an isolated Composer home and cache, records the actual installation mode,
+references, and installed file hashes, rejects symbolic links and other special files, and compares
+the complete installed tree with the qualified archive. Keep its output with the publication
+evidence and run the runtime Consumer Harness separately.
 
-- **Selection.** The trial pins `maatify/php-persistence` `1.0.0-rc.2` at
-  `71dc61548e48fd053376db69149a00bc87069b70`, as recorded by the
-  [published release](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0-rc.2).
-  The constraint `1.0.0-rc.2 <=1.0.0-rc.2` passes strict validation.
-  Composer requires equality and rejects development variants and adjacent releases.
-  Before selecting another RC, verify the latest published candidate by SemVer
-  precedence and match the release tag, Composer distribution metadata, and source
-  revision. Record the new version and revision and rerun the affected gates.
-- **Checkout installation and validation.** From the root of the repository
-  checkout, run `composer verify:consumer`. The
-  [Consumer Harness Composer template](https://github.com/Maatify-ltd/php-product/blob/main/consumer-verification/composer.json.template)
-  defines the `path` repository that the Harness points to the checkout. The consumer
-  root requests the exact Persistence RC and permits the Product path package
-  individually. Both the package and fixture use
-  `minimum-stability: stable` and `prefer-stable: true`. Run the Composer and
-  PHP boundary checks, PHPStan, style, unit and MySQL Integration suites. The Harness checks the
-  resolved version and revision, the absence of the legacy dependency, and the public pagination response from
-  clean Composer roots.
-- **Exit.** The RC exception ends when a Stable Persistence version is published.
-  Verify the Stable release and its API, update the package and fixture constraints
-  and identity checks, then rerun dependency, runtime and external consumer gates
-  on that revision. Product Stable requires the compatible Stable Persistence
-  integration, the first-Stable gates, and separate owner release authorization.
-- **Published Product RC.** The published Product `1.0.0-rc.1` depends on
+Every failure is NOT PASS. `observed` names the failed check. `cause` stays `UNDETERMINED` unless the
+check itself proves it, as it does for a runtime that lacks the platform requirements
+(`ENVIRONMENT`). Find the cause before acting, and record it with its evidence:
+
+| Recorded cause | Evidence it needs | Action |
+|---|---|---|
+| Verification input or environment | The tag, the evidence file, the network, or the runtime was wrong | Correct it and repeat the command |
+| Distribution channel | The tag and qualified archive are intact, and the metadata, cache, or mirror served something else | Correct the channel and repeat the command. No new release |
+| Published content | The immutable published version itself carries the defect, shown apart from the failed install | A new exact release under CI Workflow §2.7 |
+| Undetermined | None of these is shown | The result stays NOT PASS |
+
+A file difference alone does not justify a new release.
+
+`1.0.0-rc.1` was published before this evidence format. Its historical check uses the
+[command of that time](https://github.com/Maatify-ltd/php-product/blob/239a0ccf2a855672021fd0396b644bca0bca7741/scripts/ci/verify-published-artifact.sh)
+with SHA `40d2047b7f4228e8c80c131a790e43df9675ed76` and the additional requirement
+`maatify/php-persistence:1.0.0-rc.1`.
+
+## Persistence dependency verification
+
+- **Library requirement.** Product `1.0.0-rc.2` requires `maatify/php-persistence`
+  `^1.2`. The supported floor is [Persistence `1.2.0`](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.2.0)
+  at `2b8c10cd4d969d104c424d87b6f5a9cb4425285c`. The published tag and the source
+  and dist references in Packagist metadata identify that commit.
+- **Consumer Harness.** Run `composer verify:consumer` from the checkout.
+  The [Composer fixture](https://github.com/Maatify-ltd/php-product/blob/04dfc4a60c2b15437d191dae1b2e8c9d9a02f440/consumer-verification/composer.json.template)
+  installs Product through a path repository and requests exactly Persistence
+  `1.2.0` to exercise the floor. It verifies the installed version and revision,
+  the absence of the legacy dependency, and the public pagination response from
+  clean consumer roots. Both Composer manifests retain `minimum-stability: stable`
+  and `prefer-stable: true`.
+- **Dependency range.** Run the latest-compatible and lowest-supported dependency
+  checks in the gates below. Record the resolved Persistence version with
+  `composer show maatify/php-persistence` in each case.
+- **Application upgrades.** An explicit Persistence RC pin in the application root
+  can keep the old RC selected even with Product's `^1.2` requirement. Remove
+  that pin if it was only needed for the trial, or replace it with a stable
+  constraint such as `^1.2`. After updating the Product constraint, run
+  `composer update maatify/php-product maatify/php-persistence --with-all-dependencies`
+  in the application to update its lock file. Verify the resolved stable
+  Persistence version with `composer show maatify/php-persistence`.
+- **Earlier Product RC.** Product `1.0.0-rc.1` depends on
   Persistence `1.0.0-rc.1` at `34c3b874525d36ae064c162cdd553bc75d18772b`.
-  Use the [README install command](../../README.md#installation) and the Consumer
-  Harness from the matching Product tag to test that published combination.
+  To test that combination, use the install command and the Consumer Harness
+  from the `v1.0.0-rc.1` tag.
+
+### Ordering compatibility evidence
+
+The comparison used Product RC.1 with Persistence RC.1, Product main at
+`c76a8cece4e60bef577803b8f1356081d4fb8c44` with Persistence RC.2, and the
+candidate with Persistence Stable 1.0.0. [R2 contains the comparison and probe](https://github.com/Maatify-ltd/php-product/pull/35#pullrequestreview-6102606536).
+
+| Case | RC.1 and RC.2 | Stable 1.0.0 | Effect on the Product contract |
+|---|---|---|---|
+| Locked move reports zero affected rows and undo and release succeed | `ProductPersistenceException` | Same | Non-breaking |
+| Locked move reports zero affected rows, undo succeeds, and the nested release throws or returns `false` | `ProductPersistenceException` | The original driver exception or `TransactionExecutionException`, respectively | Breaking in this failure path. Preserving the legacy exception type would hide or wrap the original settlement failure. [Host upgrade steps](../guides/USAGE_GUIDE.md#upgrading-ordering-to-persistence-stable) |
+| Locking tail reads remain unstable through read 64 | Keeps reading for a stable tail | `OrderingExecutionException` with `TAIL_READ_LIMIT_EXCEEDED` | Breaking in this failure path. Product uses the bound for existing scopes. The first Variant of a new Product uses a plain read. [Ordering contract](../../PRODUCT_PACKAGE_REFERENCE.md#14-ordering) |
 
 ## Gates
 
 | Gate | Local command | CI job |
 |---|---|---|
 | Composer validation | `composer validate --strict` | Composer Validate |
-| PHP patch floor | `php scripts/ci/check-php-patch-floor.php 8.4` (or `8.5` for the matching interpreter) | Each PHP job |
-| PHP constraint boundaries | `bash scripts/ci/check-php-constraint.sh` | Composer Validate |
+| Running PHP interpreter (a stable release of the expected minor; the installed patch is recorded) | `php scripts/ci/check-php-interpreter.php 8.4` (or `8.5` for the matching interpreter) | Each PHP job |
+| Declared PHP constraint boundaries (technical range) | `bash scripts/ci/check-php-constraint.sh` | Composer Validate |
+| Git and Composer archives for the release target | `bash scripts/ci/test-release-artifact-gates.sh` then `bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)" 1.0.0-rc.2` | Composer Validate |
 | Platform requirements | `composer check-platform-reqs` | each dependency job |
 | PHP syntax | `bash scripts/ci/check-php-syntax.sh` | PHP Syntax Check |
 | Autoload (strict PSR-4) | `composer dump-autoload --optimize --strict-psr` | Static Analysis, Unit, Integration |
-| Static analysis (PHPStan max over `src`, `tests`, and `examples`, no baseline or suppressions) | `composer analyse` | Static Analysis (PHPStan) |
-| Coding style (PER-CS 3.1, non-mutating; the repository delta verifier also checks the header block order, that every class-like type is namespaced, and PSR-1 naming: StudlyCaps class-like names, upper-case class constants, camelCase methods) | `composer format:check` | PHP Coding Style (PER 3.1) |
+| Static analysis (PHPStan max over `src`, `tests`, and `examples`, no baseline or suppressions) | `composer analyse` | Static Analysis (PHPStan, PHP 8.4 and 8.5) |
+| Coding style (PHP CS Fixer with the non-risky `@PER-CS3x0` rule set, non-mutating) | `composer format:check` | PHP Coding Style |
 | Unit suite (no Docker needed) | `composer test:unit` | Unit (PHP 8.4 and 8.5) |
 | Integration suite on real MySQL | `composer test:integration` (`composer test` runs Unit then the same Integration orchestration) | Integration (PHP x MySQL matrix) |
+| Latest compatible dependencies on the actual PHP platform (`config.platform.php` is unset in the disposable CI workspace, so it cannot hide newer versions) | In a disposable copy: `composer config --unset platform.php`, `composer update`, then `composer analyse` and `composer test` | Static Analysis, Unit, and Integration on PHP 8.4 and 8.5 |
 | Lowest supported dependencies | `composer update --prefer-lowest --prefer-stable` then `composer analyse` and `composer test` | Lowest Supported Dependencies |
 | Dependency-policy audit | `composer audit --no-interaction --abandoned=fail` | Composer Security Audit |
 | Consumer Verification Harness | `composer verify:consumer` | Consumer Verification Harness |
@@ -111,7 +180,7 @@ The exact RC and the checks for changing it are listed below.
 
 ## Integration infrastructure contract
 
-One Compose definition ([`docker-compose.yml`](../../docker-compose.yml)) serves the
+One Compose definition ([`docker-compose.yml`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docker-compose.yml)) serves the
 Integration suite and the Harness through `scripts/ci/mysql-service.sh`:
 
 - the image tag is the parameter `PRODUCT_TEST_MYSQL_VERSION` (default `8.0.16`, the
@@ -171,6 +240,12 @@ no method or a method that does not exist.
   - Consumer reads of Options, Option Values, and exact-scope Image Assignments; management lists,
     Product search under any Host `sql_mode`, business-key reads, and pagination; identity and
     uniqueness under the `utf8mb4_unicode_ci` collation.
+  - Connection ownership (`PageReadOwnershipTest`): a second process commits while the filtered
+    count is blocked, to verify the owned page keeps one read view. Owned page reads and owned writes
+    leave the connection idle and usable under all three `completion_type` settings, on success and
+    failure. Explicit and implicit Host transactions retain their ownership and isolation, and
+    the server's autocommit state decides over a stale PDO attribute. Pages
+    refuse a PDO subclass, a custom statement class, and a persistent connection.
   - Image Roles and Assignments (identity, target integrity, the scope key shared with the Ordering API,
     atomic default replacement, no promotion, `restoreAsDefault()`), and a Role status
     change, deletion, or restore that leaves every assignment column unchanged.
@@ -193,6 +268,17 @@ no method or a method that does not exist.
     (`OwnerLookupSnapshotTest`); and a real deadlock (driver error 1213) between two Host
     transactions, lost inside a package call, propagated as the original `PDOException` with the Host
     transaction ended on the server (`DeadlockPropagationTest`).
+  - Transaction settlement failures (`TransactionSettlementFailureTest`): inject failures at the
+    PDO savepoint boundary. Check whether operation writes are undone or remain pending,
+    preserve the original exception, and prove that a confirmed full rollback clears pending work.
+    Covers a failed package-owned rollback and a failed RELEASE followed by a failed local rollback.
+  - `OrderingSettlementFailureTest` runs the real target UPDATE, substitutes a zero row count,
+    and exercises the nested release success, driver exception, and false return. It checks
+    exception type and identity, unchanged positions, and ownership of the outer transaction.
+  - `OrderingTailLimitTest` substitutes changing tail values at the PDO result boundary
+    while running the real locking query. It verifies the exception and its metadata after
+    64 reads and the absence of a new Option or revision change. It also proves that the
+    first Variant uses a single plain next-position read.
   - Real concurrent writers in separate processes and connections, released together by an explicit
     worker barrier and repeated in rounds: creation, reconfiguration of one Product, default
     replacement and restore-as-default within one scope, deactivation of two Variants that are each
@@ -262,8 +348,8 @@ Not covered, and not claimed:
   configurable. The Package Reference states it as a transient failure (driver error 1213, the
   `PDOException` propagated unchanged, no write left, the whole transaction retried by the caller or
   the Host); no test provokes it.
-- Release Artifact Verification and Published Artifact Verification: release-time gates, not
-  applicable before a release target exists.
+- The CI run covers the mechanical part of Release Artifact Verification only. Published
+  Artifact Verification runs after the target is published and is not a CI job.
 
 To verify the live branch protection and the required Final Gate, run:
 

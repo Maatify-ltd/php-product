@@ -78,7 +78,7 @@ The project Owner formally approved the following decision on 2026-10-11:
 - Specifications and implementations of `php-product` V1 must not introduce multi-catalog or tenant fields within shared tables.
 - The consuming application or Catalog coordinator manages product-to-category mappings and interface-specific visibility policies.
 - Pricing policies by account type or sales surface remain entirely outside Product and are governed by Pricing per `DEC-001`.
-- The architecture candidate document (`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`) remains classified as `Architecture Candidate` until the remaining Owner decision gates are resolved.
+- The architecture document (`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`) carries this decision in §4.1 and §20. The other Owner decision gates are resolved by `DEC-001`, `DEC-002`, and `DEC-004` through `DEC-006`, and `DEC-007` authorizes the start of implementation.
 
 ---
 
@@ -90,4 +90,4 @@ This decision is strictly confined to the product identity namespace, adopting a
 - Schema and APIs for product-to-category assignments.
 - Rules and policies for multi-interface or audience-based catalog availability in consuming applications.
 - Pricing rules and policies for user/account types (governed entirely by Pricing under `DEC-001`).
-- Resolution of the remaining Owner decision gates.
+- The concerns of the other Owner decision gates, which their own decision records resolve.

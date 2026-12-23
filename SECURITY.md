@@ -1,11 +1,11 @@
 # Security Policy
 
 [![Maatify PHP Product](https://img.shields.io/badge/Maatify-PHP_Product-blue?style=for-the-badge)](https://github.com/Maatify-ltd/php-product)
-[![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-9C27B0?style=for-the-badge)](https://github.com/Maatify)
+[![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-9C27B0?style=for-the-badge)](https://github.com/Maatify-ltd)
 
 ## Supported versions
 
-Release candidate [`maatify/php-product:1.0.0-rc.1`](https://packagist.org/packages/maatify/php-product#v1.0.0-rc.1) is published on Packagist. There is no supported Stable release line.
+This artifact targets `maatify/php-product:1.0.0-rc.2`. At qualification, this release candidate is unpublished and `1.0.0-rc.1` is the published one. There is no supported Stable release line.
 
 ## Reporting a vulnerability
 

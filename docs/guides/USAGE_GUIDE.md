@@ -2,7 +2,7 @@
 
 This guide shows how a Host application consumes `maatify/php-product`. The technical contract (the complete Public Runtime API and its guarantees) is owned by the [Package Reference](../../PRODUCT_PACKAGE_REFERENCE.md); this guide does not redefine it. Runnable code is in [`examples/`](../../examples/).
 
-This guide describes the development checkout. Use the Usage Guide and schema shipped with your installed Product release candidate. See the [README installation section](../../README.md#installation) for the published package. This guide covers every public capability: Product creation, lifecycle, and reconfiguration; Variant reads, composition resolution, identifiers, and lifecycle; Options and Option Values; Product, Option, and Option Value Content; Image Roles and Image Assignments; ordering; management lists, search, and pagination; and the consumer reads.
+This guide describes release target `1.0.0-rc.2`. Use the guide and schema shipped with the release candidate you install. See the [README installation section](../../README.md#installation). This guide covers every public capability: Product creation, lifecycle, and reconfiguration; Variant reads, composition resolution, identifiers, and lifecycle; Options and Option Values; Product, Option, and Option Value Content; Image Roles and Image Assignments; ordering; management lists, search, and pagination; and the consumer reads.
 
 ## Fit
 
@@ -14,8 +14,16 @@ It does not fit if you need prices, stock, suppliers, Categories, orders, URL sl
 
 - PHP `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0` with `ext-pdo`, `ext-pdo_mysql`, `ext-mbstring`.
 - MySQL `8.0.16` or later with [`schema/product.sql`](../../schema/product.sql) installed. The schema creates tables only.
-- A PDO connection with `PDO::ERRMODE_EXCEPTION`, and a Host Clock implementing `Maatify\SharedCommon\Contracts\ClockInterface` (for example `SystemClock`). The factory rejects a connection that does not throw.
+- A PDO connection with `PDO::ERRMODE_EXCEPTION`, and a Host Clock implementing `Maatify\SharedCommon\Contracts\ClockInterface` (for example `SystemClock`). The factory rejects a connection that does not throw. Paginated reads also need a plain `PDO` or `Pdo\Mysql` object with the default statement class, not a persistent connection ([Page read ownership](../../PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds)).
 - For mutations inside an older InnoDB snapshot, configure [the Host factory and lookup connection](#5-compose-with-a-host-transaction).
+
+## Upgrading from 1.0.0-rc.1
+
+1. Remove the `maatify/php-persistence:1.0.0-rc.1` pin from the application root, or replace it with `^1.2`. Then require the new Product version. Follow the [Composer upgrade steps](../verification/CI_GATES.md#persistence-dependency-verification).
+2. Create an empty database and install the [`schema/product.sql`](../../schema/product.sql) of this release candidate. Do not point it at a `1.0.0-rc.1` database: the timestamp columns and identity keys differ, and reading an old timestamp raises `ProductPersistenceException`. There is no data migration. Recreate the trial data through the public API.
+3. Keep the `1.0.0-rc.1` database separately if you may need to roll back, and do not point that version at the new database. It reads stored timestamps in the Host Clock's timezone, so with a timezone other than UTC it can read the UTC values written by this version as different instants.
+4. Update your failure handling and connections: [paginated reads](#upgrading-paginated-reads-to-persistence-12) and [ordering](#upgrading-ordering-to-persistence-stable).
+5. If you use the case names of `SortDirectionEnum`, or store PHP-serialized pages, apply the [pagination enum change](../../PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
 
 ## Capability map
 
@@ -65,7 +73,7 @@ Apply the [Host access and request limits](../../PRODUCT_PACKAGE_REFERENCE.md#ho
 - **Input:** a Product `code`: valid UTF-8, at most 100 characters, not empty or whitespace only. It is stored exactly as supplied and is never trimmed.
 - **Public call:** `ProductManagementServiceInterface::create(new CreateProductCommand($code))`.
 - **Result:** a `CreatedProductDTO` with `productId` and `variantId`. The Product is **inactive**; its single Variant is **active** and has no SKU or barcode.
-- **Boundary:** the call is not idempotent (repeating a code conflicts), performs no Pricing or Inventory work, and either writes both rows or neither.
+- **Boundary:** the call is not idempotent (repeating a code conflicts), performs no Pricing or Inventory work, and writes the Product and Variant in one transaction. Follow [Host failure handling](#5-compose-with-a-host-transaction) inside a Host transaction.
 
 ```php
 $created = $products->create(new CreateProductCommand('SIMPLE-1'));
@@ -138,40 +146,30 @@ $variants = $host->variants();
 
 - **Input:** a transaction you opened on the same PDO connection you gave the factory.
 - **Public call:** any mutation inside it (`create()`, `reconfigure()`, the lifecycle commands, the image-assignment commands).
-- **Result:** the call runs in an operation-local savepoint. If it fails, none of its writes remain in your transaction. After a statement-level failure (for example a duplicate identity) your transaction stays active, you decide whether to commit or roll back, and your other work in it is unaffected. A Host that catches the failure and commits can never persist a Product without its Variant.
-- **Whole-transaction failures:** when MySQL rolls back the whole transaction itself, such as on a deadlock (driver error 1213), your transaction and your earlier work in it are gone on the server. The package propagates that `PDOException` unchanged; treat it as a failure of your whole transaction, not only of the call.
-- **Boundary:** the package never commits or rolls back your transaction. Composition requires every participant to use that one connection.
+- **Result:** a successful call leaves its writes pending in your transaction. A failing call propagates its primary exception and the runner attempts local undo.
+- **Failure handling:** catch the exception at the outer transaction boundary. Roll back the whole transaction if it is still active, unless you have independently confirmed local undo and safe continuation of the same transaction. The runner reports the original exception without a cleanup receipt. Discard the connection if safe rollback or reuse cannot be confirmed.
+- **Whole-transaction failures:** MySQL may already have ended the transaction, as with a deadlock (driver error 1213). Retry only the entire Host unit of work, after establishing a safe connection state and when that work can be replayed.
+- **Boundary:** the package leaves your transaction's final decision to you. Composition requires every participant to use the same connection. [Example 02](../../examples/02-host-transaction.php) shows the Host committing successful work and rolling back the whole transaction after a Product mutation fails.
 
-```php
-$pdo->beginTransaction();
-$products->create(new CreateProductCommand('A'));
-try {
-    $products->create(new CreateProductCommand('a')); // duplicate: rolled back to its savepoint
-} catch (ProductCodeAlreadyExistsException) {
-}
-$pdo->commit(); // commits Product 'A' and its Variant only
-```
+### Connection reuse after a failed mutation
 
-- **Retry on deadlock:** after a deadlock your transaction has already ended on the server, so retry the whole transaction, not the call, a bounded number of times:
+Apply [the connection reuse rule](../../PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions) whether the package or the Host began the transaction. After an exception from a mutation, stop using the connection until you have established the outcome and that reuse is safe. If the package began the transaction, the runner attempts rollback and preserves the original exception. If you can independently confirm that the original transaction is still active and its commit is not in doubt, roll it back and verify the connection before reuse. Otherwise retire the PDO and its aliases when settlement or reuse cannot be confirmed. Reconcile uncertain writes before retrying on a fresh connection.
 
-```php
-for ($attempt = 1; ; ++$attempt) {
-    $pdo->beginTransaction();
-    try {
-        $products->create(new CreateProductCommand('B'));
-        // ... the rest of your work in the same transaction
-        $pdo->commit();
-        break;
-    } catch (PDOException $failure) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        if (($failure->errorInfo[1] ?? null) !== 1213 || $attempt === 3) {
-            throw $failure;
-        }
-    }
-}
-```
+### Upgrading Ordering to Persistence Stable
+
+1. Update any application-level Persistence RC pin and verify the Stable version in the application lock file. Follow the [Composer upgrade steps](../verification/CI_GATES.md#persistence-dependency-verification).
+2. Review failure handling around `updateDisplayOrder()`. Keep handling `ProductPersistenceException` for a zero-row move whose local undo and release were acknowledged. Also route the original driver exception (typically `PDOException`) and `Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException` to the outer transaction failure handler. A catch for `ProductPersistenceException` alone misses the errors that Stable surfaces when move settlement fails.
+3. After a failed move inside your transaction, apply the [transaction failure rule](../../PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions) at the outer boundary. Roll back the whole transaction unless you independently confirm local undo and safe continuation. Confirm settlement and connection state before retry or reuse. If you cannot confirm them, retire the connection and reconcile the outcome before retrying.
+
+If creating or restoring a row in an existing scope raises `TAIL_READ_LIMIT_EXCEEDED`, check that every writer for the scope takes the same Product lock before allocating a position. Apply the same transaction failure rule before retrying.
+
+### Upgrading paginated reads to Persistence 1.2
+
+1. Raise any application-level Persistence constraint to `^1.2` and verify the resolved version. Follow the [Composer upgrade steps](../verification/CI_GATES.md#persistence-dependency-verification).
+2. Give the services that paginate a plain `PDO` or `Pdo\Mysql` connection with the default statement class, not a persistent one. Other connections raise `InvalidPaginationQueryException` before any SQL.
+3. Use the connection for nothing else while a page is being read, through any alias or Fiber. On an idle session, do not leave a `SET TRANSACTION` pending.
+4. Route `Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException` to your connection failure handler. A catch for `ProductPersistenceException` alone misses reads that Persistence could not confirm.
+5. After any exception once a page read has started, stop using the connection and its aliases, whether or not you hold a transaction. Settle your own transaction and establish safe reuse independently, or retire the connection. Product does not expose Persistence's settlement receipt, and `PDO::inTransaction()` or a successful query is not proof. See [Page read ownership](../../PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
 
 ## 6. Lifecycle
 
@@ -191,7 +189,7 @@ $products->restore($created->productId);                                  // sta
 - **Input:** a `ReconfigureProductCommand`: the Product, the complete set of Options that must be active (`ReconfigureOptionTarget`, each with the complete set of its active Values), and the complete set of Variant compositions that must be active (`ReconfigureVariantTarget`, each a list of `OptionValueSelection` pairs and, when that composition already exists in the Product's history, its `reuseVariantId`). Options and Values are created inactive beforehand with `OptionManagementServiceInterface::create()` and `OptionValueManagementServiceInterface::create()` and need a label (an Option or Option Value Content record, see [10. Content](#10-content)); the command never creates them and carries no SKU or barcode.
 - **Public call:** `ProductManagementServiceInterface::reconfigure($command)`.
 - **Result:** a `ProductReconfigurationResultDTO` with the Variant identities created (in request order), reactivated, restored, and deactivated, and the Option and Value identities whose status changed.
-- **Boundary:** one atomic Product-local operation: the Product row is locked before anything is read, and any failure rejects the whole operation. An active Variant absent from the target becomes inactive and keeps its history. A composition that already exists (active, inactive, or soft-deleted) is a `VariantCompositionConflictException` unless `reuseVariantId` names that Variant; the named Variant is then reactivated or restored inside the operation. The empty composition is the simple Product: going back to simple means naming the original empty-composition Variant, never creating a second one (a missing original is a `ProductPersistenceException`). A target that would violate an invariant (an Option of another Product, a deleted or unlabelled Option or Value, incomplete or extra coverage, an unrepresented Value, no Variant) is a `ProductBusinessRuleException`; a repeated element in the command is a `ProductInvalidArgumentException`.
+- **Boundary:** one atomic Product-local operation: the Product row is locked before reading the configuration. If the call throws inside a Host transaction, follow [Host failure handling](#5-compose-with-a-host-transaction). An active Variant absent from the target becomes inactive and keeps its history. A composition that already exists (active, inactive, or soft-deleted) is a `VariantCompositionConflictException` unless `reuseVariantId` names that Variant; the named Variant is then reactivated or restored inside the operation. The empty composition is the simple Product: going back to simple means naming the original empty-composition Variant, never creating a second one (a missing original is a `ProductPersistenceException`). A target that would violate an invariant (an Option of another Product, a deleted or unlabelled Option or Value, incomplete or extra coverage, an unrepresented Value, no Variant) is a `ProductBusinessRuleException`; a repeated element in the command is a `ProductInvalidArgumentException`.
 
 Read the configuration revision before loading the editor's data, then keep it with the edit. If saving raises `ProductConfigurationRevisionConflictException`, reload the configuration and ask the editor to reconcile their changes. Fetching a fresh revision just before submitting an old target bypasses the editor's protection.
 
@@ -297,6 +295,7 @@ $variants->updateDisplayOrder(new UpdateVariantDisplayOrderCommand($variantId, 9
 - **Input:** the family's list criteria: `ProductListCriteriaDTO` (status, deleted state, `maxResults`, optional `search`), `VariantListCriteriaDTO`, `OptionListCriteriaDTO`, `OptionValueListCriteriaDTO`, `ImageRoleListCriteriaDTO` (status, deleted state, `maxResults`), or `ImageAssignmentListCriteriaDTO` (the Product and exact target, role, language, and platform selectors); for a page, also a `maatify/php-persistence` `PageRequest` (page, per page, sort key, direction).
 - **Public call:** `listForManagement()`/`paginateForManagement()` on the Product, Image Role, and Image Assignment Management services; `listByProductIdForManagement()`/`paginateByProductIdForManagement()` on the Variant and Option Management services; `listByOptionIdForManagement()`/`paginateByOptionIdForManagement()` on the Option Value Management service; `getByCodeForManagement()` (Product) and `getByKeyForManagement()` (Image Role) for one record by business key.
 - **Result:** a `*CollectionDTO` of at most `maxResults` (1 to 100, default 100, silently truncated), or a `PageResultDTO` of the family's DTO with `total`, `filtered`, page metadata, and the applied sort.
+- **Failure:** if a page read throws, follow [the connection rule for paginated reads](#upgrading-paginated-reads-to-persistence-12).
 - **Boundary:** pages hold 20 records by default and at most 100; an unknown sort key falls back to the list's default order (Products by `id`, Variants, Options, and Values by `display_order`, Image Roles by the binary role key, Image Assignments by exact scope then position). `null` status means any status; the deleted state is non-deleted by default; nothing is hidden because of an owner's state, and a missing owner gives an empty result. Only Products can be searched: a literal, case-insensitive substring of `code` (`%`, `_`, `\`, and `!` are plain characters, whatever the connection's `sql_mode`); `total` then counts the Products without the search and `filtered` with it. For Image Assignments, an omitted selector applies no condition, `exactNull()` matches only `NULL`, and a value never matches `NULL`. Use `getBySkuForManagement()` or `getByBarcodeForManagement()` to find a Variant by its existing identifier. These reads use the database collation, accept the same deleted-state filter as the ID read, and take strings without trimming. Pass barcodes as strings to preserve leading zeroes.
 
 ```php

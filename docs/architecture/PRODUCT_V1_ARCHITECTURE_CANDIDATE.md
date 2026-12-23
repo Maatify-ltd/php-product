@@ -1,6 +1,6 @@
 # Product Package V1 Architecture
 
-**Status:** Owner-approved architecture contract for Product V1, approved under [`DEC-007`](../decisions/DEC-007-product-v1-implementation-start-authorization.md) (2026-10-12) and maintained in place before the first release: the decisions it carries are kept current in this text. Implementation is authorized only within the local Product scope defined here.<br>
+**Status:** Owner-approved architecture contract for Product V1, approved under [`DEC-007`](../decisions/DEC-007-product-v1-implementation-start-authorization.md) (2026-10-12) and maintained in place before the first Stable release: the decisions it carries are kept current in this text. Implementation is authorized only within the local Product scope defined here.<br>
 **Package:** `maatify/php-product`  
 **Repository:** `Maatify-ltd/php-product`<br>
 **Document path:** `docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`<br>
@@ -470,7 +470,7 @@ Do not add unused indexes merely because they appear in this outline; prove inde
 
 Every Product mutation that can affect Product content validity, Option/Value activation, Variant composition/status, or configuration must serialize on the Product row (or a formally equivalent package-owned aggregate lock) before checking state and applying writes. This protects postconditions from concurrent operations that would each pass a read-before-write check but collectively break the Product. Use the approved shared transaction/locking contract where applicable.
 
-Image default replacement locks the owning Product/Variant target scope and uses the database unique key as the final guard. Use a stable lock order across Product, Variant, Role, and assignment rows to reduce deadlocks; retry only where the canonical transaction contract explicitly permits it. All multi-table Product mutations are atomic locally, and the package must not commit or roll back an outer transaction it does not own.
+Image default replacement locks the owning Product/Variant target scope and uses the database unique key as the final guard. Use a stable lock order across Product, Variant, Role, and assignment rows to reduce deadlocks; retry only where the canonical transaction contract explicitly permits it. All multi-table Product mutations are atomic locally, and the package must not commit or fully roll back an outer transaction it does not own. After a mutation fails, the Host applies the failure rule in [Package Reference §1.7](../../PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions).
 
 ## 12. Query Semantics
 
@@ -659,5 +659,5 @@ The Executor MUST stop and report a blocker rather than inventing a different pu
 
 The [decision index](../decisions/DECISIONS_INDEX.md) lists the approved Product decisions
 and the architecture sections they govern. The
-[standards manifest](../php-engineering-standards/STANDARDS_MANIFEST.md) identifies the
+[standards manifest](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/STANDARDS_MANIFEST.md) identifies the
 engineering standards applicable to this package.

@@ -4,12 +4,26 @@ All notable changes to this package are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0-rc.2]
 
 ### Changed
 
-- Move the development checkout and its consumer harness to Persistence `1.0.0-rc.2`.
+- Require published Persistence Stable `^1.2` and verify the `1.2.0` floor in the consumer harness. Update any application-level Persistence trial pin and re-resolve the application lockfile. See [application upgrades](docs/verification/CI_GATES.md#persistence-dependency-verification).
+- Keep the pinned engineering standards out of the distributed Git and Composer archives.
 - Evaluate Product visibility once per query and scope metadata-only writes to their owner and target rows.
+
+### Compatibility changes
+
+- This release candidate needs an empty database with its own `schema/product.sql`. Timestamp columns are now UTC `DATETIME(6)` and the Content and Image Assignment identity keys changed. Reading a `1.0.0-rc.1` timestamp raises `ProductPersistenceException`. There is no data migration. Keep the old database separately for a rollback. `1.0.0-rc.1` reads stored timestamps in the Host Clock's timezone, so with a timezone other than UTC it can read the UTC values of this version as different instants. See [Upgrading from 1.0.0-rc.1](docs/guides/USAGE_GUIDE.md#upgrading-from-100-rc1).
+- A paginated read on an idle autocommit connection now runs in its own read-only transaction. Inside a Host transaction it uses that transaction and leaves it open.
+- Paginated reads now accept only an exact `PDO` or `Pdo\Mysql` connection with the default statement class that is not persistent. A PDO subclass, a custom `PDO::ATTR_STATEMENT_CLASS`, or a persistent connection raises `InvalidPaginationQueryException` before any SQL. Give the factory a plain connection for services that paginate. Unconfirmed reads raise `PaginationExecutionException` instead of `ProductPersistenceException`. See [Page read ownership](PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
+- Paginated reads need serialized use of the PDO during the call and no pending `SET TRANSACTION` on an idle session. After any exception once the read has started, including a mapping failure, stop using the connection and its aliases until you independently settle the scope and establish safe reuse, or retire them. Product does not expose Persistence's settlement receipt. [Host upgrade steps](docs/guides/USAGE_GUIDE.md#upgrading-paginated-reads-to-persistence-12).
+- Pagination keeps the `ASC`/`DESC` backing values and JSON. The actual PHP case names are now `Asc`/`Desc`. Switch case-name consumers to backing values and invalidate or migrate old PHP-native serialized pages before upgrading. See [Pagination](PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
+- After a mutation throws inside a Host-owned transaction, roll back the whole transaction unless you independently confirmed local undo and safe continuation. Update catch-and-commit paths to handle the error at the outer transaction boundary. In either ownership mode, retire the PDO when settlement or safe reuse cannot be confirmed and reconcile uncertain writes before retrying. See the [Host failure rule](PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions).
+- If a zero-row Ordering move cannot finish settling its nested savepoint, Persistence Stable forwards the original PDO exception or raises `TransactionExecutionException` when PDO returns `false`. With acknowledged settlement, the zero-row result still raises `ProductPersistenceException` in Product. Update callers that catch only `ProductPersistenceException` and follow the transaction failure rule before retry or connection reuse. [Host upgrade steps](docs/guides/USAGE_GUIDE.md#upgrading-ordering-to-persistence-stable).
+- Ordering allocation through `getNextPositionForUpdate()` stops after 64 locking tail reads by default when no two consecutive reads agree. It raises `OrderingExecutionException` with reason `TAIL_READ_LIMIT_EXCEEDED`. The first Variant of a new Product uses the plain next-position read. Keep writers to the same Product under the aggregate lock and apply the transaction failure rule before retrying.
+
+- Correct the documented guarantee of `updateDisplayOrder()` for Variants, Options, Option Values, and Image Assignments. The `1.0.0-rc.1` interface comments said that a move keeps positions contiguous. A move shifts only the rows in the affected range by one, and gaps left by soft deletion can remain. The runtime behavior is unchanged. Rely on the relative order, not on contiguous positions. See [Ordering](PRODUCT_PACKAGE_REFERENCE.md#14-ordering).
 
 ### Fixed
 
@@ -17,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Preserve clock instants during repeated local hours using UTC `DATETIME(6)`, and reject malformed stored timestamps. Use the [fresh schema](schema/README.md#install) that ships with this release candidate.
 - Preserve typed duplicate conflicts with localized MySQL diagnostics.
 - Keep page counts and row selection consistent on autocommit connections, and bound concurrency-test worker waits.
+- Finish Product-owned pagination reads and writes without starting a new transaction or closing the PDO session, including when the Host sets MySQL `completion_type` to chain or release. For writes this applies to an exact `PDO` or `Pdo\Mysql` object.
 
 ## [1.0.0-rc.1] - 2026-11-14
 
@@ -61,5 +76,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Changed the Product package license from MIT to proprietary. The `LICENSE`, Composer metadata, and README now reflect the proprietary license.
 
-[Unreleased]: https://github.com/Maatify-ltd/php-product/compare/v1.0.0-rc.1...HEAD
 [1.0.0-rc.1]: https://github.com/Maatify-ltd/php-product/releases/tag/v1.0.0-rc.1

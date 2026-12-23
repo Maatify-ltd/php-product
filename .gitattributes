@@ -8,6 +8,7 @@
 /CONTRIBUTING.md export-ignore
 /consumer-verification export-ignore
 /docker-compose.yml export-ignore
+/docs/php-engineering-standards export-ignore
 /phpstan.neon export-ignore
 /phpunit.xml export-ignore
 /scripts export-ignore
