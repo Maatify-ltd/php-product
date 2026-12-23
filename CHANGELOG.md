@@ -8,12 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Require published Persistence Stable `^1.0` and verify the `1.0.0` floor in the consumer harness. Update any application-level Persistence trial pin and re-resolve the application lockfile. See [application upgrades](docs/verification/CI_GATES.md#persistence-dependency-verification).
+- Require published Persistence Stable `^1.2` and verify the `1.2.0` floor in the consumer harness. Update any application-level Persistence trial pin and re-resolve the application lockfile. See [application upgrades](docs/verification/CI_GATES.md#persistence-dependency-verification).
 - Keep the pinned engineering standards out of the distributed Git and Composer archives.
 - Evaluate Product visibility once per query and scope metadata-only writes to their owner and target rows.
 
 ### Compatibility changes
 
+- Paginated reads now accept only an exact `PDO` or `Pdo\Mysql` connection with the default statement class that is not persistent. A PDO subclass, a custom `PDO::ATTR_STATEMENT_CLASS`, or a persistent connection raises `InvalidPaginationQueryException` before any SQL. Give the factory a plain connection for services that paginate. Unconfirmed reads raise `PaginationExecutionException` instead of `ProductPersistenceException`. See [Page read ownership](PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
 - Pagination keeps the `ASC`/`DESC` backing values and JSON. The actual PHP case names are now `Asc`/`Desc`. Switch case-name consumers to backing values and invalidate or migrate old PHP-native serialized pages before upgrading. See [Pagination](PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
 - After a mutation throws inside a Host-owned transaction, roll back the whole transaction unless you independently confirmed local undo and safe continuation. Update catch-and-commit paths to handle the error at the outer transaction boundary. In either ownership mode, retire the PDO when settlement or safe reuse cannot be confirmed and reconcile uncertain writes before retrying. See the [Host failure rule](PRODUCT_PACKAGE_REFERENCE.md#17-atomicity-locking-and-transactions).
 - If a zero-row Ordering move cannot finish settling its nested savepoint, Persistence Stable forwards the original PDO exception or raises `TransactionExecutionException` when PDO returns `false`. With acknowledged settlement, the zero-row result still raises `ProductPersistenceException` in Product. Update callers that catch only `ProductPersistenceException` and follow the transaction failure rule before retry or connection reuse. [Host upgrade steps](docs/guides/USAGE_GUIDE.md#upgrading-ordering-to-persistence-stable).
@@ -25,7 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Preserve clock instants during repeated local hours using UTC `DATETIME(6)`, and reject malformed stored timestamps. Use the [fresh schema](schema/README.md#install) that ships with this release candidate.
 - Preserve typed duplicate conflicts with localized MySQL diagnostics.
 - Keep page counts and row selection consistent on autocommit connections, and bound concurrency-test worker waits.
-- Finish Product-owned pagination reads without starting a new transaction or closing the PDO session, including when the Host sets MySQL `completion_type` to chain or release.
+- Finish Product-owned pagination reads and writes without starting a new transaction or closing the PDO session, including when the Host sets MySQL `completion_type` to chain or release. For writes this applies to an exact `PDO` or `Pdo\Mysql` object.
 
 ## [1.0.0-rc.1] - 2026-11-14
 
