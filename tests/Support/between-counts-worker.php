@@ -4,9 +4,10 @@
  * Child process for the page-read tests, playing a second session that commits a Product while the
  * parent's page read is inside its filtered count.
  *
- * It takes a named lock, reports `locked` on stdout, waits until the parent's connection blocks on
- * that lock inside the count, creates the Product through the public service, and exits. The exit
- * releases the lock, so the parent cannot continue before the Product is committed.
+ * It takes a named lock, reports `ready` on stdout only when MySQL confirmed the lock, waits for one
+ * line on stdin, waits until the parent's connection blocks on that lock inside the count, creates
+ * the Product through the public service, and exits. The exit releases the lock, so the parent
+ * cannot continue before the Product is committed.
  *
  * Usage: php between-counts-worker.php <lock-name> <parent-connection-id> <product-code>
  */
@@ -32,9 +33,20 @@ $pdo = new PDO(
     $env('PRODUCT_TEST_DB_PASSWORD'),
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false],
 );
-$pdo->prepare('SELECT GET_LOCK(:name, 0)')->execute(['name' => $argv[1] ?? '']);
-fwrite(STDOUT, "locked\n");
+$lock = $pdo->prepare('SELECT GET_LOCK(:name, 0)');
+$lock->execute(['name' => $argv[1] ?? '']);
+$acquired = $lock->fetchColumn();
+$lock->closeCursor();
+if ($acquired !== 1) {
+    fwrite(STDERR, 'The worker could not take the named lock.');
+    exit(1);
+}
+fwrite(STDOUT, "ready\n");
 fflush(STDOUT);
+if (fgets(STDIN) === false) {
+    fwrite(STDERR, 'The parent closed the barrier.');
+    exit(1);
+}
 
 $waiting = $pdo->prepare("SELECT COUNT(*) FROM information_schema.processlist WHERE id = :id AND state = 'User lock'");
 $deadline = microtime(true) + 10.0;

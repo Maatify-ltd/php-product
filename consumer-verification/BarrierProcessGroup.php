@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\Product\Verification;
 
+use Closure;
 use RuntimeException;
 
 /**
@@ -18,9 +19,11 @@ final class BarrierProcessGroup
     /**
      * @param list<list<string>> $commands
      * @param array<string, string>|null $environment
+     * @param (Closure(): void)|null $whileRunning Runs in the parent after the release and before the outcomes are read.
+     *                                             The result deadline includes it. If it throws, the workers are still stopped and cleaned up.
      * @return list<string>
      */
-    public static function run(array $commands, ?array $environment = null, int $startupSeconds = 15, int $resultSeconds = 90): array
+    public static function run(array $commands, ?array $environment = null, int $startupSeconds = 15, int $resultSeconds = 90, ?Closure $whileRunning = null): array
     {
         $workers = [];
         try {
@@ -51,6 +54,10 @@ final class BarrierProcessGroup
                     throw new RuntimeException('Could not release worker. ' . self::diagnostic($stderr));
                 }
                 fclose($stdin);
+            }
+
+            if ($whileRunning !== null) {
+                $whileRunning();
             }
 
             $outcomes = [];

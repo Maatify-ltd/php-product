@@ -155,6 +155,14 @@ Apply [the connection reuse rule](../../PRODUCT_PACKAGE_REFERENCE.md#17-atomicit
 
 If creating or restoring a row in an existing scope raises `TAIL_READ_LIMIT_EXCEEDED`, check that every writer for the scope takes the same Product lock before allocating a position. Apply the same transaction failure rule before retrying.
 
+### Upgrading paginated reads to Persistence 1.2
+
+1. Raise any application-level Persistence constraint to `^1.2` and verify the resolved version. Follow the [Composer upgrade steps](../verification/CI_GATES.md#persistence-dependency-verification).
+2. Give the services that paginate a plain `PDO` or `Pdo\Mysql` connection with the default statement class, not a persistent one. Other connections raise `InvalidPaginationQueryException` before any SQL.
+3. Use the connection for nothing else while a page is being read, through any alias or Fiber. On an idle session, do not leave a `SET TRANSACTION` pending.
+4. Route `Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException` to your connection failure handler. A catch for `ProductPersistenceException` alone misses reads that Persistence could not confirm.
+5. After any exception once a page read has started, stop using the connection and its aliases, whether or not you hold a transaction. Settle your own transaction and establish safe reuse independently, or retire the connection. Product does not expose Persistence's settlement receipt, and `PDO::inTransaction()` or a successful query is not proof. See [Page read ownership](../../PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
+
 ## 6. Lifecycle
 
 - **Input:** a Product, Variant, Option, Option Value, Content, Image Role, or Image Assignment identity.
@@ -279,6 +287,7 @@ $variants->updateDisplayOrder(new UpdateVariantDisplayOrderCommand($variantId, 9
 - **Input:** the family's list criteria: `ProductListCriteriaDTO` (status, deleted state, `maxResults`, optional `search`), `VariantListCriteriaDTO`, `OptionListCriteriaDTO`, `OptionValueListCriteriaDTO`, `ImageRoleListCriteriaDTO` (status, deleted state, `maxResults`), or `ImageAssignmentListCriteriaDTO` (the Product and exact target, role, language, and platform selectors); for a page, also a `maatify/php-persistence` `PageRequest` (page, per page, sort key, direction).
 - **Public call:** `listForManagement()`/`paginateForManagement()` on the Product, Image Role, and Image Assignment Management services; `listByProductIdForManagement()`/`paginateByProductIdForManagement()` on the Variant and Option Management services; `listByOptionIdForManagement()`/`paginateByOptionIdForManagement()` on the Option Value Management service; `getByCodeForManagement()` (Product) and `getByKeyForManagement()` (Image Role) for one record by business key.
 - **Result:** a `*CollectionDTO` of at most `maxResults` (1 to 100, default 100, silently truncated), or a `PageResultDTO` of the family's DTO with `total`, `filtered`, page metadata, and the applied sort.
+- **Failure:** if a page read throws, follow [the connection rule for paginated reads](#upgrading-paginated-reads-to-persistence-12).
 - **Boundary:** pages hold 20 records by default and at most 100; an unknown sort key falls back to the list's default order (Products by `id`, Variants, Options, and Values by `display_order`, Image Roles by the binary role key, Image Assignments by exact scope then position). `null` status means any status; the deleted state is non-deleted by default; nothing is hidden because of an owner's state, and a missing owner gives an empty result. Only Products can be searched: a literal, case-insensitive substring of `code` (`%`, `_`, `\`, and `!` are plain characters, whatever the connection's `sql_mode`); `total` then counts the Products without the search and `filtered` with it. For Image Assignments, an omitted selector applies no condition, `exactNull()` matches only `NULL`, and a value never matches `NULL`. Use `getBySkuForManagement()` or `getByBarcodeForManagement()` to find a Variant by its existing identifier. These reads use the database collation, accept the same deleted-state filter as the ID read, and take strings without trimming. Pass barcodes as strings to preserve leading zeroes.
 
 ```php

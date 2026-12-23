@@ -13,10 +13,12 @@ use Maatify\Product\Product\Exception\ProductCodeAlreadyExistsException;
 use Maatify\Product\Product\Management\Command\CreateProductCommand;
 use Maatify\Product\Product\Management\Criteria\ProductListCriteriaDTO;
 use Maatify\Product\Tests\Support\OrderingReadStatement;
-use Maatify\Product\Tests\Support\ProcessPipes;
+use Maatify\Product\Verification\BarrierProcessGroup;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+
+require_once dirname(__DIR__, 3) . '/consumer-verification/BarrierProcessGroup.php';
 
 /**
  * Connection ownership of paginated reads and of package-owned writes against real MySQL.
@@ -27,23 +29,29 @@ use RuntimeException;
  */
 final class PageReadOwnershipTest extends RuntimeTestCase
 {
-    private const string GATE = 'product-page-read-gate';
-
-    /** @return iterable<string, array{string, int}> */
+    /** @return iterable<string, array{string, int, bool}> */
     public static function ownedSessions(): iterable
     {
         foreach (['READ COMMITTED', 'REPEATABLE READ'] as $isolation) {
             foreach ([0, 1, 2] as $completionType) {
-                yield $isolation . ', completion_type ' . $completionType => [$isolation, $completionType];
+                yield $isolation . ', completion_type ' . $completionType => [$isolation, $completionType, true];
             }
         }
+        yield 'PDO attribute off, server autocommit on by SQL' => ['REPEATABLE READ', 2, false];
     }
 
     #[DataProvider('ownedSessions')]
-    public function testAnIdleAutocommitPageKeepsOneSnapshot(string $isolation, int $completionType): void
+    public function testAnIdleAutocommitPageKeepsOneSnapshot(string $isolation, int $completionType, bool $pdoAutocommit): void
     {
         $this->productManagementService()->create(new CreateProductCommand('BASE'));
         $reader = $this->reader($isolation, $completionType);
+        if (!$pdoAutocommit) {
+            // The server state decides the ownership, not PDO's stale attribute.
+            $reader->setAttribute(PDO::ATTR_AUTOCOMMIT, false);
+            $reader->exec('SET SESSION autocommit = 1');
+        }
+        self::assertSame($pdoAutocommit, (bool) $reader->getAttribute(PDO::ATTR_AUTOCOMMIT));
+        self::assertFalse($reader->inTransaction());
         $settings = $this->settings($reader);
 
         $page = $this->pageWithConcurrentCreate($reader);
@@ -54,31 +62,35 @@ final class PageReadOwnershipTest extends RuntimeTestCase
         self::assertSame(2, $this->publicTotal($reader), 'The next read sees the concurrent commit.');
     }
 
-    /** @return iterable<string, array{string, bool, int}> */
+    /** @return iterable<string, array{string, bool, bool, int}> */
     public static function hostSessions(): iterable
     {
-        yield 'explicit transaction, repeatable read' => ['REPEATABLE READ', true, 1];
-        yield 'explicit transaction, read committed' => ['READ COMMITTED', true, 2];
-        yield 'autocommit disabled by SQL, repeatable read' => ['REPEATABLE READ', false, 1];
-        yield 'autocommit disabled by SQL, read committed' => ['READ COMMITTED', false, 2];
+        yield 'explicit transaction, repeatable read' => ['REPEATABLE READ', true, false, 1];
+        yield 'explicit transaction, read committed' => ['READ COMMITTED', true, false, 2];
+        yield 'PDO attribute on, server autocommit off by SQL, repeatable read' => ['REPEATABLE READ', false, false, 1];
+        yield 'PDO attribute on, server autocommit off by SQL, stringified' => ['REPEATABLE READ', false, true, 1];
+        yield 'PDO attribute on, server autocommit off by SQL, read committed' => ['READ COMMITTED', false, false, 2];
     }
 
     #[DataProvider('hostSessions')]
-    public function testAHostTransactionKeepsItsOwnershipAndIsolation(string $isolation, bool $explicit, int $rows): void
+    public function testAHostTransactionKeepsItsOwnershipAndIsolation(string $isolation, bool $explicit, bool $stringify, int $rows): void
     {
         $this->productManagementService()->create(new CreateProductCommand('BASE'));
         $reader = $this->reader($isolation, 0);
+        $reader->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, $stringify);
         if ($explicit) {
             $reader->beginTransaction();
         } else {
             $reader->exec('SET SESSION autocommit = 0');
+            self::assertFalse($reader->inTransaction());
         }
+        self::assertTrue((bool) $reader->getAttribute(PDO::ATTR_AUTOCOMMIT));
 
         $page = $this->pageWithConcurrentCreate($reader);
 
-        self::assertSame(1, $page->total);
-        self::assertCount($rows, $page->data, 'The Host isolation decides what the row query sees.');
+        self::assertSame([1, 1, $rows], [$page->total, $page->filtered, count($page->data)], 'The Host isolation decides what the row query sees.');
         self::assertTrue($reader->inTransaction());
+        self::assertSame($rows, $this->publicTotal($reader), 'A later Host read continues in the same transaction and isolation.');
         ProductFactory::createProductManagementService($reader, self::clock())->create(new CreateProductCommand('PENDING-HOST'));
         $reader->exec('ROLLBACK AND NO CHAIN NO RELEASE');
         self::assertSame(0, self::rowCount('maa_product_products', "code = 'PENDING-HOST'"), 'The Host still decides its transaction.');
@@ -202,29 +214,20 @@ final class PageReadOwnershipTest extends RuntimeTestCase
     private function pageWithConcurrentCreate(PDO $reader): PageResultDTO
     {
         $connection = $this->settings($reader)[0] ?? null;
-        self::assertIsInt($connection);
-        $stderr = tempnam(sys_get_temp_dir(), 'product-page-read-');
-        self::assertIsString($stderr);
-        $process = proc_open(
-            [PHP_BINARY, dirname(__DIR__, 2) . '/Support/between-counts-worker.php', self::GATE, (string) $connection, 'BETWEEN-COUNTS'],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $stderr, 'w']],
-            $pipes,
-            null,
+        self::assertIsNumeric($connection);
+        $gate = 'product-page-read-' . bin2hex(random_bytes(8));
+        $page = null;
+        $outcomes = BarrierProcessGroup::run(
+            [[PHP_BINARY, dirname(__DIR__, 2) . '/Support/between-counts-worker.php', $gate, (string) $connection, 'BETWEEN-COUNTS']],
             array_merge(getenv(), ['PRODUCT_TEST_DB_NAME' => self::$database]),
+            resultSeconds: 30,
+            whileRunning: function () use ($reader, $gate, &$page): void {
+                // The timeout depends on the row, so the count has opened its read view before it blocks.
+                $page = $this->page($reader, "GET_LOCK('" . $gate . "', IF(`id` > 0, 15, 0)) = 1", static fn(array $row): array => $row);
+            },
         );
-        self::assertIsResource($process, 'The child process must start.');
-        fclose(ProcessPipes::stream($pipes, 0));
-        $stdout = ProcessPipes::stream($pipes, 1);
-        self::assertSame("locked\n", fgets($stdout), 'The child did not take its lock: ' . file_get_contents($stderr));
-
-        $page = $this->page($reader, "(SELECT GET_LOCK('" . self::GATE . "', 15)) = 1", static fn(array $row): array => $row);
-
-        $output = stream_get_contents($stdout);
-        fclose($stdout);
-        $exit = proc_close($process);
-        $errors = (string) file_get_contents($stderr);
-        unlink($stderr);
-        self::assertSame([0, 'created'], [$exit, $output], 'The child failed: ' . $errors);
+        self::assertSame(['created'], $outcomes);
+        self::assertInstanceOf(PageResultDTO::class, $page);
 
         return $page;
     }

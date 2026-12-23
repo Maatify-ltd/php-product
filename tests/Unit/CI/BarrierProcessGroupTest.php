@@ -44,4 +44,21 @@ final class BarrierProcessGroupTest extends TestCase
         $this->expectExceptionMessage('Timed out waiting for worker output');
         BarrierProcessGroup::run([$command], resultSeconds: 1);
     }
+
+    public function testAParentFailureWhileWorkersRunStopsThemAndKeepsItsException(): void
+    {
+        $command = [PHP_BINARY, '-r', 'echo "ready\n"; fgets(STDIN); sleep(30);'];
+        $failure = new RuntimeException('Injected parent failure');
+        $started = hrtime(true);
+
+        try {
+            BarrierProcessGroup::run([$command], whileRunning: static function () use ($failure): void {
+                throw $failure;
+            });
+            self::fail('The parent failure must propagate.');
+        } catch (RuntimeException $caught) {
+            self::assertSame($failure, $caught);
+        }
+        self::assertLessThan(15.0, (hrtime(true) - $started) / 1e9, 'The worker is stopped, not awaited.');
+    }
 }

@@ -181,7 +181,8 @@ no method or a method that does not exist.
   - Connection ownership (`PageReadOwnershipTest`): a second process commits while the filtered
     count is blocked, to verify the owned page keeps one read view. Owned page reads and owned writes
     leave the connection idle and usable under all three `completion_type` settings, on success and
-    failure. Explicit and implicit Host transactions retain their ownership and isolation. Pages
+    failure. Explicit and implicit Host transactions retain their ownership and isolation, and
+    the server's autocommit state decides over a stale PDO attribute. Pages
     refuse a PDO subclass, a custom statement class, and a persistent connection.
   - Image Roles and Assignments (identity, target integrity, the scope key shared with the Ordering API,
     atomic default replacement, no promotion, `restoreAsDefault()`), and a Role status
