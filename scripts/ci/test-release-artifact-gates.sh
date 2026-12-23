@@ -7,6 +7,8 @@ set -euo pipefail
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/maatify-artifact-test.XXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
+# The one source of the fixture identity, also for the stub Composer. Other versions below are faults.
+package=maatify/php-product
 target=9.8.7-rc.6
 repo="$work/repo"
 
@@ -14,15 +16,15 @@ init() {
     rm -rf -- "$repo" && mkdir -p "$repo"/{src,schema,examples,docs/guides,tests,scripts/ci} && cd "$repo"
     git init -q . && git config user.email t@example.invalid && git config user.name t && git config commit.gpgsign false
     printf '%s\n' '/tests export-ignore' '/scripts export-ignore' '/.gitattributes export-ignore' > .gitattributes
-    echo '{"name":"maatify/php-product","description":"Fixture.","license":"proprietary"}' > composer.json
-    printf 'This artifact targets `maatify/php-product:%s`. Once published:\n\ncomposer require maatify/php-product:%s\n' "$target" "$target" > README.md
+    printf '{"name":"%s","description":"Fixture.","license":"proprietary"}\n' "$package" > composer.json
+    printf 'This artifact targets `%s:%s`. Once published:\n\ncomposer require %s:%s\n' "$package" "$target" "$package" "$target" > README.md
     printf '# Changelog\n\n## [Unreleased]\n\n## [%s]\n\n- Change.\n\n```\n## [%s] - 2020-01-01\n```\n\n## [9.8.7-rc.5] - 2020-01-01\n' "$target" "$target" > CHANGELOG.md
-    printf 'This artifact targets `maatify/php-product:%s`, unpublished at qualification.\n' "$target" > SECURITY.md
+    printf 'This artifact targets `%s:%s`, unpublished at qualification.\n' "$package" "$target" > SECURITY.md
     printf 'This reference describes release target `%s`.\n' "$target" > PRODUCT_PACKAGE_REFERENCE.md
     printf 'This artifact targets release candidate `%s`.\n' "$target" > llms.txt
     echo License > LICENSE; echo Guide > docs/guides/USAGE_GUIDE.md; echo '<?php' > src/A.php
     echo 'SELECT 1;' > schema/product.sql; echo '<?php' > examples/01.php; echo '<?php' > tests/T.php
-    cp "$scripts/verify-published-artifact.sh" scripts/ci/
+    cp "$scripts/verify-published-artifact.sh" "$scripts/release-evidence.php" scripts/ci/
 }
 commit() { git add -A && git commit -q -m t; }
 replace() { php -r '[, $f, $a, $b] = $argv; $s = file_get_contents($f); if (!str_contains($s, $a)) { exit(9); } file_put_contents($f, str_replace($a, $b, $s));' "$@"; }
@@ -68,10 +70,10 @@ document_case() {
     expect "$label" "$text" documents_gate
 }
 init; expect 'the fixture documents' PASS documents_gate
-document_case 'another package name' 'RP-MANIFEST mechanical FAIL' composer.json maatify/php-product maatify/other
-document_case 'a README for the previous version' 'RP-ID-TARGET mechanical FAIL' README.md "targets \`maatify/php-product:$target" 'targets `maatify/php-product:9.8.7-rc.5'
-document_case 'an install command for the previous version' 'RP-INSTALL mechanical FAIL' README.md "require maatify/php-product:$target" 'require maatify/php-product:9.8.7-rc.5'
-document_case 'an install command without a version' 'RP-INSTALL mechanical FAIL' README.md "require maatify/php-product:$target" 'require maatify/php-product'
+document_case 'another package name' 'RP-MANIFEST mechanical FAIL' composer.json "$package" maatify/other
+document_case 'a README for the previous version' 'RP-ID-TARGET mechanical FAIL' README.md "targets \`$package:$target" "targets \`$package:9.8.7-rc.5"
+document_case 'an install command for the previous version' 'RP-INSTALL mechanical FAIL' README.md "require $package:$target" "require $package:9.8.7-rc.5"
+document_case 'an install command without a version' 'RP-INSTALL mechanical FAIL' README.md "require $package:$target" "require $package"
 document_case 'a premature release date' 'RP-CL-STRUCT mechanical FAIL' CHANGELOG.md "## [$target]"$'\n' "## [$target] - 2020-02-02"$'\n'
 document_case 'a missing changelog section' 'RP-CL-STRUCT mechanical FAIL' CHANGELOG.md "## [$target]"$'\n' ''
 document_case 'a duplicated changelog section' 'RP-CL-STRUCT mechanical FAIL' CHANGELOG.md '- Change.' "## [$target]"
@@ -85,33 +87,59 @@ mkdir "$work/bin"
 cat > "$work/bin/composer" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
+here=$(dirname "$0")
+if [[ "$1" == check-platform-reqs && "$(cat "$here/fault")" == platform ]]; then exit 1; fi
 [[ "$1" == update ]] || exit 0
-fault=$(cat "$(dirname "$0")/fault")
+fault=$(cat "$here/fault"); package=$(cat "$here/package"); version=$(cat "$here/target"); sha=$(cat "$here/sha")
 [[ "$fault" != unavailable ]] || exit 1
 mkdir -p vendor/composer vendor/maatify
-cp -R expected vendor/maatify/php-product
-[[ "$fault" != changed ]] || echo changed >> vendor/maatify/php-product/README.md
-[[ "$fault" != missing ]] || rm vendor/maatify/php-product/LICENSE
-sha=$(cat "$(dirname "$0")/sha"); version=9.8.7-rc.6; mode=dist
+cp -R expected "vendor/$package"
+[[ "$fault" != changed ]] || echo changed >> "vendor/$package/README.md"
+[[ "$fault" != missing ]] || rm "vendor/$package/LICENSE"
+[[ "$fault" != symlink ]] || { mv "vendor/$package/LICENSE" outside; ln -s "$PWD/outside" "vendor/$package/LICENSE"; }
+mode=dist
 [[ "$fault" != source ]] || mode=source
 [[ "$fault" != version ]] || version=9.8.7-rc.5
 [[ "$fault" != reference ]] || sha=0000000000000000000000000000000000000000
-printf '{"packages":[{"name":"maatify/php-product","version":"v%s","installation-source":"%s","install-path":"../maatify/php-product","dist":{"type":"zip","url":"https://example.invalid/a.zip","reference":"%s"},"source":{"reference":"%s"}}]}' \
-    "$version" "$mode" "$sha" "$sha" > vendor/composer/installed.json
+printf '{"packages":[{"name":"%s","version":"v%s","installation-source":"%s","install-path":"../%s","dist":{"type":"zip","url":"https://example.invalid/a.zip","reference":"%s"},"source":{"reference":"%s"}}]}' \
+    "$package" "$version" "$mode" "$package" "$sha" "$sha" > vendor/composer/installed.json
 STUB
 chmod +x "$work/bin/composer"
 init; commit; git tag "v$target"; git rev-parse HEAD > "$work/bin/sha"
+echo "$package" > "$work/bin/package"; echo "$target" > "$work/bin/target"
+qualified=$(git rev-parse HEAD)
+retained="$work/evidence"
+archive_gate "$target" > "$retained"
+echo "evidence acceptance target=$target sha=$qualified record=https://example.invalid/acceptance" >> "$retained"
 published_case() {
     echo "$3" > "$work/bin/fault"
-    expect "$1" "$2" env PATH="$work/bin:$PATH" bash scripts/ci/verify-published-artifact.sh "$target" "${4:-$(git rev-parse HEAD)}"
+    expect "$1" "$2" env PATH="$work/bin:$PATH" bash scripts/ci/verify-published-artifact.sh "$target" "$(git rev-parse HEAD)" "${4:-$retained}"
 }
 published_case 'a published dist that matches the tag' PASS none
-published_case 'an uninstallable version' 'CHANNEL FAULT' unavailable
-published_case 'a source install' 'CHANNEL FAULT' source
-published_case 'another installed version' 'CHANNEL FAULT' version
-published_case 'another dist reference' 'CHANNEL FAULT' reference
-published_case 'changed installed content' 'CONTENT FAULT' changed
-published_case 'a missing installed file' 'CONTENT FAULT' missing
+published_case 'an uninstallable version' 'observed=installation cause=UNDETERMINED' unavailable
+published_case 'a source install' 'observed=identity cause=UNDETERMINED' source
+published_case 'another installed version' 'observed=identity cause=UNDETERMINED' version
+published_case 'another dist reference' 'observed=identity cause=UNDETERMINED' reference
+published_case 'changed installed content' 'observed=content cause=UNDETERMINED' changed
+published_case 'a missing installed file' 'observed=content cause=UNDETERMINED' missing
+published_case 'a symbolic link with the same bytes' 'observed=file-type cause=UNDETERMINED' symlink
+published_case 'a runtime without the platform requirements' 'observed=environment cause=ENVIRONMENT' platform
+
+# Retained evidence: each defect stops the check before the (faultless) install.
+evidence_case() {
+    php -r '[, $from, $to, $a, $b] = $argv; $s = preg_replace($a, $b, file_get_contents($from), 1, $n); if ($n !== 1) { exit(9); } file_put_contents($to, $s);' \
+        "$retained" "$work/broken" "$2" "$3"
+    published_case "$1" 'observed=qualification-input cause=UNDETERMINED' none "$work/broken"
+    ! grep -q 'channel=Packagist' "$work/output" || { echo "FAIL: installed despite $1" >&2; exit 1; }
+}
+published_case 'a missing evidence file' 'observed=qualification-input' none "$work/absent"
+evidence_case 'evidence without the Lead acceptance reference' '/^evidence acceptance.*\n/m' ''
+evidence_case 'an acceptance reference for another target' '/^(evidence acceptance target=)\S+/m' '${1}9.8.7-rc.5'
+evidence_case 'an acceptance reference for another commit' '/^(evidence acceptance \S+ sha=)\S+/m' '${1}0000000000000000000000000000000000000000'
+evidence_case 'evidence for one archive only' '/^(evidence file .* archive=composer .*\n)+/m' ''
+evidence_case 'a missing file hash' '/^evidence file .* path=README.md\n/m' ''
+evidence_case 'another file hash' '/(archive=git sha256=)[0-9a-f]{8}/' '${1}00000000'
+evidence_case 'a conflicting extra hash' '/^(evidence file .* sha256=)[0-9a-f]{8}(.*\n)/m' '$0${1}00000000$2'
 echo x >> src/A.php; commit
-published_case 'a tag on another commit' 'does not identify the qualified' none
+published_case 'a tag on another commit' 'observed=qualification-input' none
 echo 'Release artifact gates self-test passed.'

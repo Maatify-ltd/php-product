@@ -27,8 +27,7 @@ COMPOSER=composer.json COMPOSER_HOME="$workspace/composer-home" COMPOSER_CACHE_D
     composer archive --no-interaction --no-plugins --no-scripts --format=tar --dir="$workspace" --file=composer
 
 git ls-tree -r --name-only "$sha" -- src schema examples > "$workspace/required"
-printf '%s\n' composer.json LICENSE README.md CHANGELOG.md SECURITY.md PRODUCT_PACKAGE_REFERENCE.md \
-    docs/guides/USAGE_GUIDE.md llms.txt >> "$workspace/required"
+php "$scripts/release-evidence.php" files >> "$workspace/required"
 
 for kind in git composer; do
     tar -tf "$workspace/$kind.tar" > "$workspace/entries"
@@ -63,10 +62,13 @@ for kind in git composer; do
     if [[ -n "$target" ]]; then
         printf 'RP-FILES RP-DIST mechanical PASS\n'
         php "$scripts/check-release-documents.php" "$workspace/$kind" "$target"
+        php "$scripts/release-evidence.php" write "$kind" "$workspace/$kind" "$target" "$sha" >> "$workspace/evidence"
         printf 'Release artifact mechanical checks PASS archive=%s target=%s sha=%s archive_sha256=%s\n' "$kind" "$target" "$sha" \
             "$(php -r 'echo hash_file("sha256", $argv[1]);' "$workspace/$kind.tar")"
     fi
 done
+# Printed only after both archives pass. Published Artifact Verification reads these lines.
 if [[ -n "$target" ]]; then
+    cat "$workspace/evidence"
     echo 'Lead review still required: RP-ID-TARGET RP-INSTALL RP-NO-FALSE-PUB RP-TIME-SCOPE RP-CL-SEMANTIC RP-SEC-LIFECYCLE'
 fi

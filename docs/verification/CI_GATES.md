@@ -48,6 +48,21 @@ This is the mechanical part of Release Artifact Verification under
 | `RP-CL-STRUCT` | One undated section for the target, above the earlier releases and without a release link | Not required |
 | `RP-NO-FALSE-PUB`, `RP-TIME-SCOPE`, `RP-CL-SEMANTIC` | None | Required |
 
+After both archives pass, the command prints one `evidence file` line for each release-facing
+file in each archive, with the target, the SHA, and the file hash. Keep the complete output
+of the run on the qualifying `main` commit:
+
+```bash
+bash scripts/ci/check-artifact-contents.sh <qualified SHA> 1.0.0-rc.2 > release-evidence.txt
+```
+
+Post those lines in the release work record together with the CI run. Once the Lead has
+recorded acceptance for that target and SHA, add the link to it as one more line:
+
+```text
+evidence acceptance target=1.0.0-rc.2 sha=<qualified SHA> record=<link to the Lead acceptance>
+```
+
 A passing command does not qualify a release. Qualification needs the Lead's recorded
 review on the same SHA and target, and Full Applicable CI on the actual `main` commit.
 `RELEASE_TARGET` in the workflow names the target. The change that adds the publication
@@ -61,25 +76,45 @@ installed artifact must be rejected for its own reason.
 ## Published artifact verification
 
 Run the maintained command on a supported PHP runtime with Composer and the qualified Git tag
-available in the clone. Pass additional exact prerelease requirements needed by the published
-version. After Product `1.0.0-rc.2` is published, pass its tag's qualified SHA:
+available in the clone. After Product `1.0.0-rc.2` is published, pass its tag's qualified SHA and
+the retained evidence file described above. Additional exact prerelease requirements of the
+published version can follow:
 
 ```bash
-bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.2 <qualified SHA>
+bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.2 <qualified SHA> release-evidence.txt
 ```
 
-For the earlier `1.0.0-rc.1`:
+Packagist serves the GitHub archive of the tagged commit, so the qualified Git archive is the
+expected representation. Before it installs anything, the command requires that:
 
-```bash
-bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.1 40d2047b7f4228e8c80c131a790e43df9675ed76 \
-  'maatify/php-persistence:1.0.0-rc.1'
-```
+- the tag identifies the qualified SHA;
+- the evidence has every release-facing file of both archives for this target and SHA, and
+  each hash matches the qualified Git archive;
+- the evidence has one acceptance reference for the same target and SHA, and no conflicting line.
+  The command checks that the reference is recorded. It does not judge the review.
 
-The command checks the tag, installs through an isolated Composer home and cache, records the
-actual installation mode and references, and verifies the complete installed tree against the
-qualified archive. A failure is reported as `CHANNEL FAULT` (the version, install mode, or
-reference is wrong) or `CONTENT FAULT` (the installed files differ). Keep this check's output with the publication evidence and run the runtime
-Consumer Harness separately.
+It then installs through an isolated Composer home and cache, records the actual installation mode,
+references, and installed file hashes, rejects symbolic links and other special files, and compares
+the complete installed tree with the qualified archive. Keep its output with the publication
+evidence and run the runtime Consumer Harness separately.
+
+Every failure is NOT PASS. `observed` names the failed check. `cause` stays `UNDETERMINED` unless the
+check itself proves it, as it does for a runtime that lacks the platform requirements
+(`ENVIRONMENT`). Find the cause before acting, and record it with its evidence:
+
+| Recorded cause | Evidence it needs | Action |
+|---|---|---|
+| Verification input or environment | The tag, the evidence file, the network, or the runtime was wrong | Correct it and repeat the command |
+| Distribution channel | The tag and qualified archive are intact, and the metadata, cache, or mirror served something else | Correct the channel and repeat the command. No new release |
+| Published content | The immutable published version itself carries the defect, shown apart from the failed install | A new exact release under CI Workflow §2.7 |
+| Undetermined | None of these is shown | The result stays NOT PASS |
+
+A file difference alone does not justify a new release.
+
+`1.0.0-rc.1` was published before this evidence format. Its historical check uses the
+[command of that time](https://github.com/Maatify-ltd/php-product/blob/239a0ccf2a855672021fd0396b644bca0bca7741/scripts/ci/verify-published-artifact.sh)
+with SHA `40d2047b7f4228e8c80c131a790e43df9675ed76` and the additional requirement
+`maatify/php-persistence:1.0.0-rc.1`.
 
 ## Persistence dependency verification
 
