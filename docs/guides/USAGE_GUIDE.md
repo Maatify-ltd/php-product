@@ -12,7 +12,7 @@ It does not fit if you need prices, stock, suppliers, Categories, orders, URL sl
 
 ## Requirements
 
-- PHP `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0` with `ext-pdo`, `ext-pdo_mysql`, `ext-mbstring`.
+- PHP `^8.4` with `ext-pdo`, `ext-pdo_mysql`, `ext-mbstring`. Published `1.0.0-rc.2` requires `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0`.
 - MySQL `8.0.16` or later with [`schema/product.sql`](../../schema/product.sql) installed. The schema creates tables only.
 - A PDO connection with `PDO::ERRMODE_EXCEPTION`, and a Host Clock implementing `Maatify\SharedCommon\Contracts\ClockInterface` (for example `SystemClock`). The factory rejects a connection that does not throw. Paginated reads also need a plain `PDO` or `Pdo\Mysql` object with the default statement class, not a persistent connection ([Page read ownership](../../PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds)).
 - For mutations inside an older InnoDB snapshot, configure [the Host factory and lookup connection](#5-compose-with-a-host-transaction).

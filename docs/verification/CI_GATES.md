@@ -166,17 +166,17 @@ candidate with Persistence Stable 1.0.0. [R2 contains the comparison and probe](
 | Gate | Local command | CI job |
 |---|---|---|
 | Composer validation | `composer validate --strict` | Composer Validate |
-| Running PHP interpreter (a stable release of the expected minor; the installed patch is recorded) | `php scripts/ci/check-php-interpreter.php 8.4` (or `8.5` for the matching interpreter) | Each PHP job |
+| Running PHP interpreter (a stable release of the expected minor; the installed patch is recorded) | `php scripts/ci/check-php-interpreter.php 8.4` (or `8.5` or `8.6` for the matching interpreter) | Each PHP job |
 | Declared PHP constraint boundaries (technical range) | `bash scripts/ci/check-php-constraint.sh` | Composer Validate |
 | Git and Composer archives (add the exact target before a release) | `bash scripts/ci/test-release-artifact-gates.sh` then `bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)"` | Composer Validate |
 | Platform requirements | `composer check-platform-reqs` | each dependency job |
 | PHP syntax | `bash scripts/ci/check-php-syntax.sh` | PHP Syntax Check |
 | Autoload (strict PSR-4) | `composer dump-autoload --optimize --strict-psr` | Static Analysis, Unit, Integration |
-| Static analysis (PHPStan max over `src`, `tests`, and `examples`, no baseline or suppressions) | `composer analyse` | Static Analysis (PHPStan, PHP 8.4 and 8.5) |
+| Static analysis (PHPStan max over `src`, `tests`, and `examples`, no baseline or suppressions) | `composer analyse` | Static Analysis (PHPStan, PHP 8.4, 8.5, and 8.6) |
 | Coding style (PHP CS Fixer with the non-risky `@PER-CS3x0` rule set, non-mutating) | `composer format:check` | PHP Coding Style |
-| Unit suite (no Docker needed) | `composer test:unit` | Unit (PHP 8.4 and 8.5) |
+| Unit suite (no Docker needed) | `composer test:unit` | Unit (PHP 8.4, 8.5, and 8.6) |
 | Integration suite on real MySQL | `composer test:integration` (`composer test` runs Unit then the same Integration orchestration) | Integration (PHP x MySQL matrix) |
-| Latest compatible dependencies on the actual PHP platform (`config.platform.php` is unset in the disposable CI workspace, so it cannot hide newer versions) | In a disposable copy: `composer config --unset platform.php`, `composer update`, then `composer analyse` and `composer test` | Static Analysis, Unit, and Integration on PHP 8.4 and 8.5 |
+| Latest compatible dependencies on the actual PHP platform (`config.platform.php` is unset in the disposable CI workspace, so it cannot hide newer versions) | In a disposable copy: `composer config --unset platform.php`, `composer update`, then `composer analyse` and `composer test` | Static Analysis, Unit, and Integration on PHP 8.4, 8.5, and 8.6 |
 | Lowest supported dependencies | `composer update --prefer-lowest --prefer-stable` then `composer analyse` and `composer test` | Lowest Supported Dependencies |
 | Dependency-policy audit | `composer audit --no-interaction --abandoned=fail` | Composer Security Audit |
 | Consumer Verification Harness | `composer verify:consumer` | Consumer Verification Harness |

@@ -8,7 +8,7 @@
   <img alt="Maatify.dev" src="https://www.maatify.dev/company-profile/maatify_logo_dark.svg">
 </picture>
 
-[![Status: Release Candidate](https://img.shields.io/badge/Status-Release%20Candidate-blue)](#installation) [![Version: 1.0.0-rc.2](https://img.shields.io/badge/Version-1.0.0--rc.2-blue)](https://packagist.org/packages/maatify/php-product#v1.0.0-rc.2) [![PHP](https://img.shields.io/badge/PHP-%3E%3D8.4.27%20%3C8.5.0%20%7C%7C%20%3E%3D8.5.12%20%3C8.6.0-8892BF)](composer.json) [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE) [![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-brightgreen)](https://github.com/Maatify-ltd/php-product/actions/runs/51339853724)
+[![Status: Release Candidate](https://img.shields.io/badge/Status-Release%20Candidate-blue)](#installation) [![Version: 1.0.0-rc.2](https://img.shields.io/badge/Version-1.0.0--rc.2-blue)](https://packagist.org/packages/maatify/php-product#v1.0.0-rc.2) [![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json) [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE) [![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-brightgreen)](https://github.com/Maatify-ltd/php-product/actions/runs/51339853724)
 
 [![Packagist](https://img.shields.io/badge/Registry-Packagist-orange)](https://packagist.org/packages/maatify/php-product) [![Monthly Downloads](https://img.shields.io/packagist/dm/maatify/php-product)](https://packagist.org/packages/maatify/php-product/stats) [![Total Downloads](https://img.shields.io/packagist/dt/maatify/php-product)](https://packagist.org/packages/maatify/php-product/stats) [![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-blueviolet)](https://github.com/Maatify-ltd)
 
@@ -28,7 +28,7 @@ Framework-agnostic PHP library for managing Products, Variants, and configurable
 
 ## Requirements
 
-- PHP `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0` with `ext-pdo`, `ext-pdo_mysql`, and `ext-mbstring`
+- PHP `^8.4` with `ext-pdo`, `ext-pdo_mysql`, and `ext-mbstring` (verified on PHP 8.4, 8.5, and 8.6). Published `1.0.0-rc.2` keeps its narrower range `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0`
 - MySQL `8.0.16` or later (verified on `8.0.16` and `8.0.46`)
 - `maatify/exceptions` `^1.0`, `maatify/php-persistence` `^1.2`, `maatify/shared-common` `^1.0`
 
