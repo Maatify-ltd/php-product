@@ -4,6 +4,12 @@ All notable changes to this package are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Widen the Composer PHP requirement to the technical range `^8.4`, and verify PHP 8.6 in CI. `1.0.0-rc.2` declared `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0`, whose patch bounds were security floors. Every PHP version it admits stays admitted. Composer no longer rejects older PHP 8.4 and 8.5 patches, so keep the PHP runtime on a current security patch.
+
 ## [1.0.0-rc.2] - 2026-12-23
 
 ### Changed

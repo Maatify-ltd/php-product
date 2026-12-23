@@ -40,7 +40,7 @@
         "maatify/exceptions": "^1.0",
         "maatify/php-persistence": "^1.2",
         "maatify/shared-common": "^1.0",
-        "php": ">=8.4.27 <8.5.0 || >=8.5.12 <8.6.0"
+        "php": "^8.4"
     },
     "require-dev": {
         "php-cs-fixer/shim": "^3.95",
@@ -63,7 +63,7 @@
         "optimize-autoloader": true,
         "sort-packages": true,
         "platform": {
-            "php": "8.4.27"
+            "php": "8.4.0"
         },
         "policy": {
             "advisories": {

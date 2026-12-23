@@ -43,10 +43,11 @@ check_version() {
 while read -r version expected; do
     check_version "$version" "$expected"
 done <<'BOUNDS'
-8.4.26 reject
-8.4.27 accept
-8.5.0 reject
-8.5.11 reject
-8.5.12 accept
-8.6.0 reject
+8.3.99 reject
+8.4.0 accept
+8.4.26 accept
+8.5.0 accept
+8.6.0 accept
+8.7.0 accept
+9.0.0 reject
 BOUNDS

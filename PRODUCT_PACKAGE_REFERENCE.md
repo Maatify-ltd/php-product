@@ -33,7 +33,7 @@ The Host sets request rate, payload size, and input collection limits appropriat
 
 This inventory describes the public API of this release target. Everything under `Maatify\Product\` that is not listed here is internal.
 
-Requirements: PHP `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0`, `ext-pdo`, `ext-pdo_mysql`, `ext-mbstring`, MySQL `8.0.16+` with `schema/product.sql` installed, `maatify/exceptions`, `maatify/php-persistence` `^1.2` (Ordering, Pagination with `PageRequest`/`PageResultDTO`, and Savepoint Transaction APIs), and `maatify/shared-common` (`ClockInterface`).
+Requirements: PHP `^8.4` (published `1.0.0-rc.2` requires `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0`), `ext-pdo`, `ext-pdo_mysql`, `ext-mbstring`, MySQL `8.0.16+` with `schema/product.sql` installed, `maatify/exceptions`, `maatify/php-persistence` `^1.2` (Ordering, Pagination with `PageRequest`/`PageResultDTO`, and Savepoint Transaction APIs), and `maatify/shared-common` (`ClockInterface`).
 
 | Type | Role |
 |---|---|
