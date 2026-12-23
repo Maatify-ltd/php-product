@@ -4,7 +4,7 @@ This document maps every required CI gate to the local command that runs the sam
 verification contract. The governing contracts are `std-ci-workflow` (§2.1, §8,
 §11, §16, §19), `std-testing` (§3.2, §3.4), and `std-composer-package` (§21), as
 pinned in [`STANDARDS_MANIFEST.md`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/STANDARDS_MANIFEST.md).
-The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/5926f8ccce59548559a08ff558c1cfeddef962c4/.github/workflows/ci.yml); branch
+The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/7d46d06e84ed83189f1e2e797d6dc6b2d087344f/.github/workflows/ci.yml); branch
 protection should require only the stable `Final Gate` job.
 
 ## Prerequisites
@@ -20,25 +20,43 @@ composer update --no-interaction --prefer-dist --no-progress
 `composer.lock` is not committed. No credential is stored: every run generates a
 random, run-scoped database password.
 
-## Release artifact contents
+## Release artifact verification
 
-Run the structural archive check against the exact committed tree under review:
+Run the archive check against the exact committed tree and the exact release target:
 
 ```bash
-bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)"
+bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)" 1.0.0-rc.2
 ```
 
 The check generates Git and Composer archives from a clean checkout of that SHA.
 It compares the distributed runtime, schema, examples, and required consumer
-documents against the commit, and rejects unexpected paths and private keys.
-The Composer Validate job also runs this check and records the checked-out SHA.
-Record the command result with the candidate SHA. This is the structural part of
-Release Artifact Verification under [CI Workflow §2.5](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification).
-Once an exact release target is approved, the qualification also needs review of
-the target identity and install command, the undated changelog section, SECURITY
-lifecycle and support claims, and the approved delivery policy at the qualifying
-SHA. After authorized publication, verify the exact version and actual install
-mode from the approved Composer channel in a clean external root under §2.6.
+documents against the commit, and rejects unexpected paths and private keys. It then
+checks the release documents inside each archive and prints the target, the SHA, the
+archive hash, and a result for each identifier. The Composer Validate job runs the same
+command. Without a target the command checks the archive contents only.
+
+This is the mechanical part of Release Artifact Verification under
+[CI Workflow §2.5](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification):
+
+| Identifier | Mechanical check | Lead review |
+|---|---|---|
+| `RP-MANIFEST` | `composer.json` names this package and declares no other version | Not required |
+| `RP-FILES`, `RP-DIST` | Required files match the commit and nothing unexpected is present, in both archives | Not required |
+| `RP-ID-TARGET` | README, Package Reference, and `llms.txt` state this target and no other | Required |
+| `RP-INSTALL` | Every README install command requires this exact version | Required |
+| `RP-SEC-LIFECYCLE` | `SECURITY.md` states this target and lists it in no support table | Required |
+| `RP-CL-STRUCT` | One undated section for the target, above the earlier releases and without a release link | Not required |
+| `RP-NO-FALSE-PUB`, `RP-TIME-SCOPE`, `RP-CL-SEMANTIC` | None | Required |
+
+A passing command does not qualify a release. Qualification needs the Lead's recorded
+review on the same SHA and target, and Full Applicable CI on the actual `main` commit.
+`RELEASE_TARGET` in the workflow names the target. The change that adds the publication
+date to the live changelog must also remove that target, or move the check to the release
+tag as a historical check under §2.5.4.
+
+`bash scripts/ci/test-release-artifact-gates.sh` tests this command and the published
+artifact command below in a throwaway package, offline: each wrong file, claim, or
+installed artifact must be rejected for its own reason.
 
 ## Published artifact verification
 
@@ -59,7 +77,8 @@ bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.1 40d2047b7f4228e8c80c131a
 
 The command checks the tag, installs through an isolated Composer home and cache, records the
 actual installation mode and references, and verifies the complete installed tree against the
-qualified archive. Keep this check's output with the publication evidence and run the runtime
+qualified archive. A failure is reported as `CHANNEL FAULT` (the version, install mode, or
+reference is wrong) or `CONTENT FAULT` (the installed files differ). Keep this check's output with the publication evidence and run the runtime
 Consumer Harness separately.
 
 ## Persistence dependency verification
@@ -109,6 +128,7 @@ candidate with Persistence Stable 1.0.0. [R2 contains the comparison and probe](
 | Composer validation | `composer validate --strict` | Composer Validate |
 | Running PHP interpreter (a stable release of the expected minor; the installed patch is recorded) | `php scripts/ci/check-php-interpreter.php 8.4` (or `8.5` for the matching interpreter) | Each PHP job |
 | Declared PHP constraint boundaries (technical range) | `bash scripts/ci/check-php-constraint.sh` | Composer Validate |
+| Git and Composer archives for the release target | `bash scripts/ci/test-release-artifact-gates.sh` then `bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)" 1.0.0-rc.2` | Composer Validate |
 | Platform requirements | `composer check-platform-reqs` | each dependency job |
 | PHP syntax | `bash scripts/ci/check-php-syntax.sh` | PHP Syntax Check |
 | Autoload (strict PSR-4) | `composer dump-autoload --optimize --strict-psr` | Static Analysis, Unit, Integration |
@@ -293,8 +313,8 @@ Not covered, and not claimed:
   configurable. The Package Reference states it as a transient failure (driver error 1213, the
   `PDOException` propagated unchanged, no write left, the whole transaction retried by the caller or
   the Host); no test provokes it.
-- Release Artifact Verification and Published Artifact Verification: release-time gates, not
-  applicable before a release target exists.
+- The CI run covers the mechanical part of Release Artifact Verification only. Published
+  Artifact Verification runs after the target is published and is not a CI job.
 
 To verify the live branch protection and the required Final Gate, run:
 
