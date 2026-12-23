@@ -79,14 +79,15 @@ final class ConsumerPaginationTest extends RuntimeTestCase
         );
     }
 
-    /** Product eligibility is evaluated once per page query, not again for every candidate Variant (#22). */
-    public function testTheVariantPageReadsGrowLinearlyWithTheActiveVariants(): void
+    /**
+     * Product eligibility is evaluated once per page query, not again for every candidate Variant (#22).
+     * At this size MySQL 8.0.46 reads about 62 rows per Variant, and about 2,550 with per-Variant evaluation.
+     */
+    public function testAVariantPageDoesNotRepeatTheProductEligibilityForEveryVariant(): void
     {
-        $small = $this->variantPageRowReads('READS-SMALL', 16);
-        $large = $this->variantPageRowReads('READS-LARGE', 64);
+        $size = 64;
 
-        // Four times the Variants: linear work grows about 4 times and per-Variant re-evaluation about 16 times.
-        self::assertLessThan(8 * $small, $large, sprintf('Row reads grew from %d to %d.', $small, $large));
+        self::assertLessThan(250 * $size, $this->variantPageRowReads('PAGE-READS', $size));
     }
 
     public function testImagesArePagedWithinOneExactScopeWithoutCountingDeletedRows(): void
