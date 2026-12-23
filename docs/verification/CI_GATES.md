@@ -4,7 +4,7 @@ This document maps every required CI gate to the local command that runs the sam
 verification contract. The governing contracts are `std-ci-workflow` (§2.1, §8,
 §11, §16, §19), `std-testing` (§3.2, §3.4), and `std-composer-package` (§21), as
 pinned in [`STANDARDS_MANIFEST.md`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/STANDARDS_MANIFEST.md).
-The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/.github/workflows/ci.yml); branch
+The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/5926f8ccce59548559a08ff558c1cfeddef962c4/.github/workflows/ci.yml); branch
 protection should require only the stable `Final Gate` job.
 
 ## Prerequisites
