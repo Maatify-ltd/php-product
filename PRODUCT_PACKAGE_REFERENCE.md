@@ -1,7 +1,7 @@
 # Product Package Reference
 
 **Package:** `maatify/php-product`
-**Status:** The published Product release candidate is [`1.0.0-rc.1`](https://packagist.org/packages/maatify/php-product#v1.0.0-rc.1). This reference describes the development checkout; the tagged release records its own runtime requirements. This file is the canonical root Package Reference path required by the Package Building Standard (`/{PACKAGE_NAME}_PACKAGE_REFERENCE.md`), and the public runtime inventory is under [Implemented Public API](#implemented-public-api).
+**Status:** This reference describes release target `1.0.0-rc.2`. At qualification, this release candidate is unpublished and `1.0.0-rc.1` is the published one. This file is the canonical root Package Reference path required by the Package Building Standard (`/{PACKAGE_NAME}_PACKAGE_REFERENCE.md`), and the public runtime inventory is under [Implemented Public API](#implemented-public-api).
 **Architecture contract:** [`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`](docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md), Owner-approved under [`DEC-007`](docs/decisions/DEC-007-product-v1-implementation-start-authorization.md). Decisions are indexed in [`docs/decisions/DECISIONS_INDEX.md`](docs/decisions/DECISIONS_INDEX.md).
 
 ## Source Topology
@@ -31,7 +31,7 @@ The Host sets request rate, payload size, and input collection limits appropriat
 
 ## Implemented Public API
 
-This inventory describes the public API on the development checkout. Everything under `Maatify\Product\` that is not listed here is internal.
+This inventory describes the public API of this release target. Everything under `Maatify\Product\` that is not listed here is internal.
 
 Requirements: PHP `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0`, `ext-pdo`, `ext-pdo_mysql`, `ext-mbstring`, MySQL `8.0.16+` with `schema/product.sql` installed, `maatify/exceptions`, `maatify/php-persistence` `^1.2` (Ordering, Pagination with `PageRequest`/`PageResultDTO`, and Savepoint Transaction APIs), and `maatify/shared-common` (`ClockInterface`).
 
@@ -208,7 +208,7 @@ Entities with persistent ordering: Option (scope: Product), Option Value (scope:
 - **Move settlement on Persistence Stable.** A move runs inside Product's active transaction. If the target update reports zero affected rows after shifting the other rows, the nested Ordering savepoint must acknowledge both `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` before returning `false`. If either control fails, Product lets the original driver exception propagate, or propagates Persistence's `Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException` when PDO reports failure by returning `false`. On Persistence RC.1 and RC.2, a failed release after acknowledged undo could instead reach Product as `false` and become `ProductPersistenceException`. Apply §1.7 to the resulting exception. [Host upgrade steps](docs/guides/USAGE_GUIDE.md#upgrading-ordering-to-persistence-stable).
 - A target above the current maximum is clamped to the maximum by the shared API. A non-positive target is rejected before clamping (persistence reference). The Command must reject a non-positive position itself (`FC-VAL`).
 - Every list whose entity has persistent ordering ends with `display_order, id` (A§12). Content lists are ordered by `language_code` (the unlocalized record first) then `id`. Products are listed by `id` and Image Roles by the binary value of the role key then `id`.
-- The multi-dimensional Image Assignment scope maps onto the shared API's single scope column through the generated `ordering_scope` key; the write repository derives the key from MySQL collation weights so collation-equivalent language and platform values share the same ordering and default scope. A restored row takes the next position of its live scope, at the end: `getNextPositionForUpdate()` ignores soft-deleted rows, so the old position may be held by a newer row, and keeping it could duplicate a live position and break `moveWithinScope()`. Soft deletion does not compact positions. This deliberately differs from `php-category`, which keeps the original position.
+- The multi-dimensional Image Assignment scope maps onto the shared API's single scope column through the generated `ordering_scope` key; the write repository derives the key from MySQL collation weights so collation-equivalent language and platform values share the same ordering and default scope. A restored row takes the next position of its live scope, at the end: `getNextPositionForUpdate()` ignores soft-deleted rows, so the old position may be held by a newer row, and keeping it could duplicate a live position and break `moveWithinScope()`. Soft deletion does not compact positions, and a move shifts only the rows in the affected range by one, so gaps can remain. Do not rely on contiguous positions, although the `1.0.0-rc.1` interface comments promised them. This deliberately differs from `php-category`, which keeps the original position.
 
 #### 1.5 Pagination and list bounds
 

@@ -5,7 +5,7 @@
 
 ## Supported versions
 
-Release candidate [`maatify/php-product:1.0.0-rc.1`](https://packagist.org/packages/maatify/php-product#v1.0.0-rc.1) is published on Packagist. There is no supported Stable release line.
+This artifact targets `maatify/php-product:1.0.0-rc.2`. At qualification, this release candidate is unpublished and `1.0.0-rc.1` is the published one. There is no supported Stable release line.
 
 ## Reporting a vulnerability
 

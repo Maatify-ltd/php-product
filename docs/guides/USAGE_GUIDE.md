@@ -2,7 +2,7 @@
 
 This guide shows how a Host application consumes `maatify/php-product`. The technical contract (the complete Public Runtime API and its guarantees) is owned by the [Package Reference](../../PRODUCT_PACKAGE_REFERENCE.md); this guide does not redefine it. Runnable code is in [`examples/`](../../examples/).
 
-This guide describes the development checkout. Use the Usage Guide and schema shipped with your installed Product release candidate. See the [README installation section](../../README.md#installation) for the published package. This guide covers every public capability: Product creation, lifecycle, and reconfiguration; Variant reads, composition resolution, identifiers, and lifecycle; Options and Option Values; Product, Option, and Option Value Content; Image Roles and Image Assignments; ordering; management lists, search, and pagination; and the consumer reads.
+This guide describes release target `1.0.0-rc.2`. Use the guide and schema shipped with the release candidate you install. See the [README installation section](../../README.md#installation). This guide covers every public capability: Product creation, lifecycle, and reconfiguration; Variant reads, composition resolution, identifiers, and lifecycle; Options and Option Values; Product, Option, and Option Value Content; Image Roles and Image Assignments; ordering; management lists, search, and pagination; and the consumer reads.
 
 ## Fit
 
@@ -16,6 +16,14 @@ It does not fit if you need prices, stock, suppliers, Categories, orders, URL sl
 - MySQL `8.0.16` or later with [`schema/product.sql`](../../schema/product.sql) installed. The schema creates tables only.
 - A PDO connection with `PDO::ERRMODE_EXCEPTION`, and a Host Clock implementing `Maatify\SharedCommon\Contracts\ClockInterface` (for example `SystemClock`). The factory rejects a connection that does not throw. Paginated reads also need a plain `PDO` or `Pdo\Mysql` object with the default statement class, not a persistent connection ([Page read ownership](../../PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds)).
 - For mutations inside an older InnoDB snapshot, configure [the Host factory and lookup connection](#5-compose-with-a-host-transaction).
+
+## Upgrading from 1.0.0-rc.1
+
+1. Remove the `maatify/php-persistence:1.0.0-rc.1` pin from the application root, or replace it with `^1.2`. Then require the new Product version. Follow the [Composer upgrade steps](../verification/CI_GATES.md#persistence-dependency-verification).
+2. Create an empty database and install the [`schema/product.sql`](../../schema/product.sql) of this release candidate. Do not point it at a `1.0.0-rc.1` database: the timestamp columns and identity keys differ, and reading an old timestamp raises `ProductPersistenceException`. There is no data migration. Recreate the trial data through the public API.
+3. Keep the `1.0.0-rc.1` database separately if you may need to roll back, and do not point that version at the new database. It reads stored timestamps in the Host Clock's timezone, so with a timezone other than UTC it can read the UTC values written by this version as different instants.
+4. Update your failure handling and connections: [paginated reads](#upgrading-paginated-reads-to-persistence-12) and [ordering](#upgrading-ordering-to-persistence-stable).
+5. If you use the case names of `SortDirectionEnum`, or store PHP-serialized pages, apply the [pagination enum change](../../PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
 
 ## Capability map
 

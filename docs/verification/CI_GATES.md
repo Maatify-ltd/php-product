@@ -4,7 +4,7 @@ This document maps every required CI gate to the local command that runs the sam
 verification contract. The governing contracts are `std-ci-workflow` (§2.1, §8,
 §11, §16, §19), `std-testing` (§3.2, §3.4), and `std-composer-package` (§21), as
 pinned in [`STANDARDS_MANIFEST.md`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/STANDARDS_MANIFEST.md).
-The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/.github/workflows/ci.yml); branch
+The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/5926f8ccce59548559a08ff558c1cfeddef962c4/.github/workflows/ci.yml); branch
 protection should require only the stable `Final Gate` job.
 
 ## Prerequisites
@@ -44,7 +44,13 @@ mode from the approved Composer channel in a clean external root under §2.6.
 
 Run the maintained command on a supported PHP runtime with Composer and the qualified Git tag
 available in the clone. Pass additional exact prerelease requirements needed by the published
-version. For the published Product RC.1:
+version. After Product `1.0.0-rc.2` is published, pass its tag's qualified SHA:
+
+```bash
+bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.2 <qualified SHA>
+```
+
+For the earlier `1.0.0-rc.1`:
 
 ```bash
 bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.1 40d2047b7f4228e8c80c131a790e43df9675ed76 \
@@ -58,7 +64,7 @@ Consumer Harness separately.
 
 ## Persistence dependency verification
 
-- **Library requirement.** The development checkout requires `maatify/php-persistence`
+- **Library requirement.** Product `1.0.0-rc.2` requires `maatify/php-persistence`
   `^1.2`. The supported floor is [Persistence `1.2.0`](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.2.0)
   at `2b8c10cd4d969d104c424d87b6f5a9cb4425285c`. The published tag and the source
   and dist references in Packagist metadata identify that commit.
@@ -79,10 +85,10 @@ Consumer Harness separately.
   `composer update maatify/php-product maatify/php-persistence --with-all-dependencies`
   in the application to update its lock file. Verify the resolved stable
   Persistence version with `composer show maatify/php-persistence`.
-- **Published Product RC.** The published Product `1.0.0-rc.1` depends on
+- **Earlier Product RC.** Product `1.0.0-rc.1` depends on
   Persistence `1.0.0-rc.1` at `34c3b874525d36ae064c162cdd553bc75d18772b`.
-  Use the [README install command](../../README.md#installation) and the Consumer
-  Harness from the matching Product tag to test that published combination.
+  To test that combination, use the install command and the Consumer Harness
+  from the `v1.0.0-rc.1` tag.
 
 ### Ordering compatibility evidence
 
