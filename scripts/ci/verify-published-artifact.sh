@@ -51,7 +51,9 @@ isolated_composer() {
 
 isolated_composer --version
 printf 'channel=Packagist preferred_install=dist qualified_sha=%s\n' "$qualified_sha"
-isolated_composer update --no-interaction --prefer-dist --no-plugins --no-scripts --no-progress
+channel_fault() { echo "CHANNEL FAULT: $1" >&2; exit 1; }
+isolated_composer update --no-interaction --prefer-dist --no-plugins --no-scripts --no-progress ||
+    channel_fault 'the exact version could not be installed.'
 isolated_composer check-platform-reqs --no-interaction --no-plugins
 
 php -r '
@@ -80,7 +82,10 @@ php -r '
         exit(0);
     }
     throw new RuntimeException("Product is missing from Composer installed metadata.");
-' "$version" "$qualified_sha"
+' "$version" "$qualified_sha" || channel_fault 'the installed identity, mode, or reference is wrong.'
 
-diff -rq expected vendor/maatify/php-product
+if ! diff -rq expected vendor/maatify/php-product; then
+    echo 'CONTENT FAULT: the installed files differ from the qualified archive.' >&2
+    exit 1
+fi
 echo "Product dist matches the qualified archive."

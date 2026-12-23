@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# Inspect archives from a committed tree. Release identity and publication are separate checks.
+# Inspect the Git and Composer archives of a committed tree. With an exact release target, also run
+# the mechanical part of Release Artifact Verification on both archives. The Lead's review of the
+# release documents and the publication check are separate.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
-if [[ $# != 1 || ! "$1" =~ ^[0-9a-f]{40}$ ]] || [[ "$(git rev-parse --verify "$1^{commit}")" != "$1" ]]; then
-    echo 'Usage: bash scripts/ci/check-artifact-contents.sh <full commit SHA>' >&2
+scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+if [[ $# -lt 1 || $# -gt 2 || ! "$1" =~ ^[0-9a-f]{40}$ ]] || [[ "$(git rev-parse --verify "$1^{commit}")" != "$1" ]]; then
+    echo 'Usage: bash scripts/ci/check-artifact-contents.sh <full commit SHA> [exact release target]' >&2
     exit 2
 fi
 sha=$1
+target=${2-}
+if [[ $# == 2 && ! "$target" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    printf 'Not an exact release target: %s\n' "$target" >&2
+    exit 2
+fi
 workspace=$(mktemp -d)
 trap 'rm -rf -- "$workspace"' EXIT
 
@@ -52,4 +60,13 @@ for kind in git composer; do
         fi
     done < "$workspace/required"
     printf 'Archive contents PASS archive=%s sha=%s\n' "$kind" "$sha"
+    if [[ -n "$target" ]]; then
+        printf 'RP-FILES RP-DIST mechanical PASS\n'
+        php "$scripts/check-release-documents.php" "$workspace/$kind" "$target"
+        printf 'Release artifact mechanical checks PASS archive=%s target=%s sha=%s archive_sha256=%s\n' "$kind" "$target" "$sha" \
+            "$(php -r 'echo hash_file("sha256", $argv[1]);' "$workspace/$kind.tar")"
+    fi
 done
+if [[ -n "$target" ]]; then
+    echo 'Lead review still required: RP-ID-TARGET RP-INSTALL RP-NO-FALSE-PUB RP-TIME-SCOPE RP-CL-SEMANTIC RP-SEC-LIFECYCLE'
+fi

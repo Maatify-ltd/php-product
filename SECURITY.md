@@ -1,7 +1,7 @@
 # Security Policy
 
 [![Maatify PHP Product](https://img.shields.io/badge/Maatify-PHP_Product-blue?style=for-the-badge)](https://github.com/Maatify-ltd/php-product)
-[![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-9C27B0?style=for-the-badge)](https://github.com/Maatify)
+[![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-9C27B0?style=for-the-badge)](https://github.com/Maatify-ltd)
 
 ## Supported versions
 
