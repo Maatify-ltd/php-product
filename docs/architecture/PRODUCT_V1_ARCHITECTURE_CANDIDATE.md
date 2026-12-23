@@ -659,5 +659,5 @@ The Executor MUST stop and report a blocker rather than inventing a different pu
 
 The [decision index](../decisions/DECISIONS_INDEX.md) lists the approved Product decisions
 and the architecture sections they govern. The
-[standards manifest](../php-engineering-standards/STANDARDS_MANIFEST.md) identifies the
+[standards manifest](https://github.com/Maatify-ltd/php-product/blob/main/docs/php-engineering-standards/STANDARDS_MANIFEST.md) identifies the
 engineering standards applicable to this package.

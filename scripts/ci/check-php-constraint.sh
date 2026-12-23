@@ -51,25 +51,15 @@ check_version() {
     return 1
 }
 
-bounds="$(php -r '
-    require "scripts/ci/php-patch-floors.php";
-    $floors = pinnedPhpPatchFloors();
-    foreach (["8.4", "8.5"] as $minor) {
-        $floor = $floors[$minor] ?? null;
-        if ($floor === null) {
-            throw new RuntimeException("Missing pinned floor for " . $minor);
-        }
-        $patch = (int) substr($floor, strrpos($floor, ".") + 1);
-        if ($patch > 0) {
-            echo $minor . "." . ($patch - 1) . " reject\n";
-        }
-        echo $floor . " accept\n";
-    }
-    if (isset($floors["8.6"])) {
-        throw new RuntimeException("Review the package support matrix for the newly qualified minor.");
-    }
-    echo "8.6.0 reject\n";
-')"
+# The technical range is declared by the package. Security patch floors apply to the
+# interpreter that runs CI (check-php-patch-floor.php), not to this constraint.
 while read -r version expected; do
     check_version "$version" "$expected"
-done <<< "$bounds"
+done <<'BOUNDS'
+8.4.26 reject
+8.4.27 accept
+8.5.0 reject
+8.5.11 reject
+8.5.12 accept
+8.6.0 reject
+BOUNDS

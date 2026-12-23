@@ -5,8 +5,8 @@ declare(strict_types=1);
 /** @return non-empty-array<string, string> */
 function pinnedPhpPatchFloors(): array
 {
-    $standard = file_get_contents(__DIR__ . '/../../docs/php-engineering-standards/standards/packages/COMPOSER_PACKAGE_STANDARD.md');
-    if ($standard === false || preg_match('/^#### 15\.1\.1 PHP Security Patch Floors\R(.*?)(?=^### )/ms', $standard, $section) !== 1) {
+    $standard = file_get_contents(__DIR__ . '/../../docs/php-engineering-standards/standards/php/PHP_RUNTIME_SECURITY_STANDARD.md');
+    if ($standard === false || preg_match('/^## 2\. Canonical PHP Security Patch Floors\R(.*?)(?=^## )/ms', $standard, $section) !== 1) {
         throw new RuntimeException('Cannot read the pinned PHP security patch floors.');
     }
 
