@@ -1,6 +1,6 @@
 # Product Package V1 Architecture
 
-**Status:** Owner-approved architecture contract for Product V1, approved under [`DEC-007`](../decisions/DEC-007-product-v1-implementation-start-authorization.md) (2026-10-12) and maintained in place before the first release: the decisions it carries are kept current in this text. Implementation is authorized only within the local Product scope defined here.<br>
+**Status:** Owner-approved architecture contract for Product V1, approved under [`DEC-007`](../decisions/DEC-007-product-v1-implementation-start-authorization.md) (2026-10-12) and maintained in place before the first Stable release: the decisions it carries are kept current in this text. Implementation is authorized only within the local Product scope defined here.<br>
 **Package:** `maatify/php-product`  
 **Repository:** `Maatify-ltd/php-product`<br>
 **Document path:** `docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`<br>

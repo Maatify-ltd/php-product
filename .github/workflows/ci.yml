@@ -39,8 +39,12 @@ jobs:
         run: composer validate --strict
       - name: Verify PHP Constraint Boundaries
         run: bash scripts/ci/check-php-constraint.sh
-      - name: Verify Git and Composer Archive Contents
-        run: bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)"
+      - name: Self-Test Release Artifact Gates
+        run: bash scripts/ci/test-release-artifact-gates.sh
+      - name: Verify Git and Composer Archives for the Release Target
+        env:
+          RELEASE_TARGET: 1.0.0-rc.2
+        run: bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)" "$RELEASE_TARGET"
 
   php-syntax:
     name: PHP Syntax Check
