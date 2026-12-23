@@ -28,6 +28,8 @@ for kind in git composer; do
     while IFS= read -r entry; do
         path=${entry%/}
         case "$path" in
+            docs/php-engineering-standards|docs/php-engineering-standards/*)
+                printf 'Governance asset in %s archive: %s\n' "$kind" "$path" >&2; exit 1 ;;
             CHANGELOG.md|LICENSE|README.md|SECURITY.md|PRODUCT_PACKAGE_REFERENCE.md|composer.json|llms.txt|src|src/*|schema|schema/*|examples|examples/*|docs|docs/*) ;;
             *) printf 'Unexpected %s archive path: %s\n' "$kind" "$path" >&2; exit 1 ;;
         esac
