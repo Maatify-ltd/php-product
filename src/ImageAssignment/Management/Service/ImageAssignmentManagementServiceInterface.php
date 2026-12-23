@@ -37,8 +37,11 @@ use Maatify\Product\Variant\Exception\VariantNotFoundException;
  * When a mutation throws, its writes can still be pending. Treat a Host transaction as rollback-only unless you
  * independently confirm the undo and that it is safe to continue. Stop using the connection until the outcome
  * and a safe state are confirmed. *When a mutation throws* on
- * {@see \Maatify\Product\Factory\ProductFactory} has the full rule. Driver exceptions and
- * {@see \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException} propagate unchanged.
+ * {@see \Maatify\Product\Factory\ProductFactory} has the full rule.
+ *
+ * The first failure is the one thrown: a recognized unique-key conflict as its typed exception, and any other
+ * driver exception or {@see \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException}
+ * unchanged. A later cleanup failure never replaces it.
  */
 interface ImageAssignmentManagementServiceInterface
 {
@@ -102,9 +105,10 @@ interface ImageAssignmentManagementServiceInterface
      * @throws ImageAssignmentNotFoundException When no assignment has that identity.
      * @throws ProductBusinessRuleException When the assignment or its target Product or Variant is soft deleted.
      * @throws ProductPersistenceException When stored state changed or is invalid, or the move changed no row and its undo was confirmed.
-     * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException When the undo or release of a failed move is not
-     *         confirmed because PDO returned `false`. Apply the failure rule above.
-     * @throws \PDOException When the driver throws, including during that undo or release. Apply the failure rule above.
+     * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException When PDO returns `false` for transaction control and
+     *         nothing failed before it. This includes the undo and release required when the move changes no row.
+     * @throws \PDOException When the driver throws and nothing failed before it, including during that undo and release.
+     *         A cleanup failure that follows another exception is not reported.
      */
     public function updateDisplayOrder(UpdateImageAssignmentDisplayOrderCommand $command): void;
 

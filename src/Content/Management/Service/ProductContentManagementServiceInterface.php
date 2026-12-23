@@ -32,8 +32,11 @@ use Maatify\Product\Product\Exception\ProductNotFoundException;
  * When a mutation throws, its writes can still be pending. Treat a Host transaction as rollback-only unless you
  * independently confirm the undo and that it is safe to continue. Stop using the connection until the outcome
  * and a safe state are confirmed. *When a mutation throws* on
- * {@see \Maatify\Product\Factory\ProductFactory} has the full rule. Driver exceptions and
- * {@see \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException} propagate unchanged.
+ * {@see \Maatify\Product\Factory\ProductFactory} has the full rule.
+ *
+ * The first failure is the one thrown: a recognized unique-key conflict as its typed exception, and any other
+ * driver exception or {@see \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException}
+ * unchanged. A later cleanup failure never replaces it.
  */
 interface ProductContentManagementServiceInterface
 {

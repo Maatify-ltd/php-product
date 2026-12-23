@@ -87,8 +87,10 @@ use PDO;
  *   the outcome and a safe state. `PDO::inTransaction()` is not proof. If you cannot confirm them, retire
  *   the connection and reconcile the stored outcome before retrying.
  *
- * Driver exceptions and Persistence's `TransactionExecutionException` propagate unchanged, including from
- * the savepoint, COMMIT, or ROLLBACK itself.
+ * The first failure is the one that is thrown. A unique-key conflict that the package recognizes becomes its
+ * typed exception, with the driver exception as `previous`. Any other driver exception and Persistence's
+ * `TransactionExecutionException` keep their identity. A later cleanup failure, such as a failed ROLLBACK,
+ * never replaces the first failure and is not reported.
  *
  * **Paginated reads.** Every `paginate*()` method needs an exact `PDO` or `Pdo\Mysql` object with the default
  * statement class that is not persistent. Any other connection raises `InvalidPaginationQueryException`
