@@ -1,7 +1,7 @@
 # Product Package Reference
 
 **Package:** `maatify/php-product`
-**Status:** The published Product release candidate is [`1.0.0-rc.1`](https://packagist.org/packages/maatify/php-product#v1.0.0-rc.1). This reference describes the development checkout; the tagged release records its own runtime requirements. This file is the canonical root Package Reference path required by the Package Building Standard (`/{PACKAGE_NAME}_PACKAGE_REFERENCE.md`), and the public runtime inventory is under [Implemented Public API](#implemented-public-api).
+**Status:** This reference describes release target `1.0.0-rc.2`. At qualification, this release candidate is unpublished and `1.0.0-rc.1` is the published one. This file is the canonical root Package Reference path required by the Package Building Standard (`/{PACKAGE_NAME}_PACKAGE_REFERENCE.md`), and the public runtime inventory is under [Implemented Public API](#implemented-public-api).
 **Architecture contract:** [`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`](docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md), Owner-approved under [`DEC-007`](docs/decisions/DEC-007-product-v1-implementation-start-authorization.md). Decisions are indexed in [`docs/decisions/DECISIONS_INDEX.md`](docs/decisions/DECISIONS_INDEX.md).
 
 ## Source Topology
@@ -31,7 +31,7 @@ The Host sets request rate, payload size, and input collection limits appropriat
 
 ## Implemented Public API
 
-This inventory describes the public API on the development checkout. Everything under `Maatify\Product\` that is not listed here is internal.
+This inventory describes the public API of this release target. Everything under `Maatify\Product\` that is not listed here is internal.
 
 Requirements: PHP `>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0`, `ext-pdo`, `ext-pdo_mysql`, `ext-mbstring`, MySQL `8.0.16+` with `schema/product.sql` installed, `maatify/exceptions`, `maatify/php-persistence` `^1.2` (Ordering, Pagination with `PageRequest`/`PageResultDTO`, and Savepoint Transaction APIs), and `maatify/shared-common` (`ClockInterface`).
 

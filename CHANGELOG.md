@@ -4,7 +4,7 @@ All notable changes to this package are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0-rc.2]
 
 ### Changed
 
@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Compatibility changes
 
+- This release candidate needs an empty database with its own `schema/product.sql`. Timestamp columns are now UTC `DATETIME(6)` and the Content and Image Assignment identity keys changed. Reading a `1.0.0-rc.1` timestamp raises `ProductPersistenceException`. There is no data migration. Keep the old database for a rollback, because `1.0.0-rc.1` misreads timestamps written by this version. See [Upgrading from 1.0.0-rc.1](docs/guides/USAGE_GUIDE.md#upgrading-from-100-rc1).
+- A paginated read on an idle autocommit connection now runs in its own read-only transaction. Inside a Host transaction it uses that transaction and leaves it open.
 - Paginated reads now accept only an exact `PDO` or `Pdo\Mysql` connection with the default statement class that is not persistent. A PDO subclass, a custom `PDO::ATTR_STATEMENT_CLASS`, or a persistent connection raises `InvalidPaginationQueryException` before any SQL. Give the factory a plain connection for services that paginate. Unconfirmed reads raise `PaginationExecutionException` instead of `ProductPersistenceException`. See [Page read ownership](PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
 - Paginated reads need serialized use of the PDO during the call and no pending `SET TRANSACTION` on an idle session. After any exception once the read has started, including a mapping failure, stop using the connection and its aliases until you independently settle the scope and establish safe reuse, or retire them. Product does not expose Persistence's settlement receipt. [Host upgrade steps](docs/guides/USAGE_GUIDE.md#upgrading-paginated-reads-to-persistence-12).
 - Pagination keeps the `ASC`/`DESC` backing values and JSON. The actual PHP case names are now `Asc`/`Desc`. Switch case-name consumers to backing values and invalidate or migrate old PHP-native serialized pages before upgrading. See [Pagination](PRODUCT_PACKAGE_REFERENCE.md#15-pagination-and-list-bounds).
@@ -72,5 +74,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Changed the Product package license from MIT to proprietary. The `LICENSE`, Composer metadata, and README now reflect the proprietary license.
 
-[Unreleased]: https://github.com/Maatify-ltd/php-product/compare/v1.0.0-rc.1...HEAD
 [1.0.0-rc.1]: https://github.com/Maatify-ltd/php-product/releases/tag/v1.0.0-rc.1
