@@ -60,22 +60,30 @@ jobs:
         run: bash scripts/ci/check-php-syntax.sh
 
   static-analysis:
-    name: Static Analysis (PHPStan)
+    name: Static Analysis (PHPStan, PHP ${{ matrix.php }})
     timeout-minutes: 10
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
     steps:
       - name: Checkout Code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           coverage: none
           extensions: pdo_mysql
       - name: Verify Installed PHP Interpreter
-        run: php scripts/ci/check-php-interpreter.php "8.4"
-      - name: Install Dependencies
-        run: composer update --no-interaction --prefer-dist --no-progress
+        run: php scripts/ci/check-php-interpreter.php "${{ matrix.php }}"
+      - name: Install Latest Compatible Dependencies on the Actual PHP Platform
+        run: |
+          set -euo pipefail
+          composer config --unset platform.php
+          composer update --no-interaction --prefer-dist --no-progress
+          composer show maatify/php-persistence | grep '^versions'
       - name: Verify Autoload and Platform
         run: |
           set -euo pipefail
@@ -85,7 +93,7 @@ jobs:
         run: composer analyse
 
   coding-style:
-    name: PHP Coding Style (PER 3.1)
+    name: PHP Coding Style
     timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
@@ -125,8 +133,12 @@ jobs:
           extensions: pdo_mysql
       - name: Verify Installed PHP Interpreter
         run: php scripts/ci/check-php-interpreter.php "${{ matrix.php }}"
-      - name: Install Dependencies
-        run: composer update --no-interaction --prefer-dist --no-progress
+      - name: Install Latest Compatible Dependencies on the Actual PHP Platform
+        run: |
+          set -euo pipefail
+          composer config --unset platform.php
+          composer update --no-interaction --prefer-dist --no-progress
+          composer show maatify/php-persistence | grep '^versions'
       - name: Verify Autoload and Platform
         run: |
           set -euo pipefail
@@ -155,8 +167,12 @@ jobs:
           extensions: pdo_mysql
       - name: Verify Installed PHP Interpreter
         run: php scripts/ci/check-php-interpreter.php "${{ matrix.php }}"
-      - name: Install Dependencies
-        run: composer update --no-interaction --prefer-dist --no-progress
+      - name: Install Latest Compatible Dependencies on the Actual PHP Platform
+        run: |
+          set -euo pipefail
+          composer config --unset platform.php
+          composer update --no-interaction --prefer-dist --no-progress
+          composer show maatify/php-persistence | grep '^versions'
       - name: Verify Autoload and Platform
         run: |
           set -euo pipefail

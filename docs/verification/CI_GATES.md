@@ -106,10 +106,11 @@ candidate with Persistence Stable 1.0.0. [R2 contains the comparison and probe](
 | Platform requirements | `composer check-platform-reqs` | each dependency job |
 | PHP syntax | `bash scripts/ci/check-php-syntax.sh` | PHP Syntax Check |
 | Autoload (strict PSR-4) | `composer dump-autoload --optimize --strict-psr` | Static Analysis, Unit, Integration |
-| Static analysis (PHPStan max over `src`, `tests`, and `examples`, no baseline or suppressions) | `composer analyse` | Static Analysis (PHPStan) |
-| Coding style (PER-CS 3.1, non-mutating; the repository delta verifier also checks the header block order, that every class-like type is namespaced, and PSR-1 naming: StudlyCaps class-like names, upper-case class constants, camelCase methods) | `composer format:check` | PHP Coding Style (PER 3.1) |
+| Static analysis (PHPStan max over `src`, `tests`, and `examples`, no baseline or suppressions) | `composer analyse` | Static Analysis (PHPStan, PHP 8.4 and 8.5) |
+| Coding style (PHP CS Fixer with the non-risky `@PER-CS3x0` rule set, non-mutating) | `composer format:check` | PHP Coding Style |
 | Unit suite (no Docker needed) | `composer test:unit` | Unit (PHP 8.4 and 8.5) |
 | Integration suite on real MySQL | `composer test:integration` (`composer test` runs Unit then the same Integration orchestration) | Integration (PHP x MySQL matrix) |
+| Latest compatible dependencies on the actual PHP platform (`config.platform.php` is unset in the disposable CI workspace, so it cannot hide newer versions) | In a disposable copy: `composer config --unset platform.php`, `composer update`, then `composer analyse` and `composer test` | Static Analysis, Unit, and Integration on PHP 8.4 and 8.5 |
 | Lowest supported dependencies | `composer update --prefer-lowest --prefer-stable` then `composer analyse` and `composer test` | Lowest Supported Dependencies |
 | Dependency-policy audit | `composer audit --no-interaction --abandoned=fail` | Composer Security Audit |
 | Consumer Verification Harness | `composer verify:consumer` | Consumer Verification Harness |
