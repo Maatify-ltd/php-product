@@ -4,7 +4,8 @@ This document maps every required CI gate to the local command that runs the sam
 verification contract. The governing contracts are `std-ci-workflow` (§2.1, §8,
 §11, §16, §19), `std-testing` (§3.2, §3.4), and `std-composer-package` (§21), as
 pinned in [`STANDARDS_MANIFEST.md`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/STANDARDS_MANIFEST.md).
-The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/7d46d06e84ed83189f1e2e797d6dc6b2d087344f/.github/workflows/ci.yml); branch
+The live workflow on `main` is
+[`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/main/.github/workflows/ci.yml); branch
 protection should require only the stable `Final Gate` job.
 
 ## Prerequisites
@@ -22,18 +23,19 @@ random, run-scoped database password.
 
 ## Release artifact verification
 
-Run the archive check against the exact committed tree and the exact release target:
+Before a release, run the archive check against the exact committed tree and the exact release target:
 
 ```bash
-bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)" 1.0.0-rc.2
+bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)" <release target>
 ```
 
 The check generates Git and Composer archives from a clean checkout of that SHA.
 It compares the distributed runtime, schema, examples, and required consumer
 documents against the commit, and rejects unexpected paths and private keys. It then
 checks the release documents inside each archive and prints the target, the SHA, the
-archive hash, and a result for each identifier. The Composer Validate job runs the same
-command. Without a target the command checks the archive contents only.
+archive hash, and a result for each identifier. Without a target the command checks the
+archive contents only. The Composer Validate job runs it without a target while `main`
+describes a published release, as it does now.
 
 This is the mechanical part of Release Artifact Verification under
 [CI Workflow §2.5](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification):
@@ -53,21 +55,22 @@ file in each archive, with the target, the SHA, and the file hash. Keep the comp
 of the run on the qualifying `main` commit:
 
 ```bash
-bash scripts/ci/check-artifact-contents.sh <qualified SHA> 1.0.0-rc.2 > release-evidence.txt
+bash scripts/ci/check-artifact-contents.sh <qualified SHA> <release target> > release-evidence.txt
 ```
 
 Post those lines in the release work record together with the CI run. Once the Lead has
 recorded acceptance for that target and SHA, add the link to it as one more line:
 
 ```text
-evidence acceptance target=1.0.0-rc.2 sha=<qualified SHA> record=<link to the Lead acceptance>
+evidence acceptance target=<release target> sha=<qualified SHA> record=<link to the Lead acceptance>
 ```
 
 A passing command does not qualify a release. Qualification needs the Lead's recorded
 review on the same SHA and target, and Full Applicable CI on the actual `main` commit.
-`RELEASE_TARGET` in the workflow names the target. The change that adds the publication
-date to the live changelog must also remove that target, or move the check to the release
-tag as a historical check under §2.5.4.
+The change that prepares the next release passes its exact target to the command in the
+Composer Validate job. The change that adds the publication date to the live changelog must
+remove that target again, or move the check to the release tag as a historical check under
+§2.5.4.
 
 `bash scripts/ci/test-release-artifact-gates.sh` tests this command and the published
 artifact command below in a throwaway package, offline: each wrong file, claim, or
@@ -76,12 +79,15 @@ installed artifact must be rejected for its own reason.
 ## Published artifact verification
 
 Run the maintained command on a supported PHP runtime with Composer and the qualified Git tag
-available in the clone. After Product `1.0.0-rc.2` is published, pass its tag's qualified SHA and
-the retained evidence file described above. Additional exact prerelease requirements of the
+available in the clone. Pass the published version, its tag's qualified SHA, and the retained
+evidence file described above. For `1.0.0-rc.2`, the evidence lines are in the
+[qualification record](https://github.com/Maatify-ltd/php-product/issues/32#issuecomment-7999603015)
+and the acceptance reference is the
+[Lead acceptance](https://github.com/Maatify-ltd/php-product/issues/32#issuecomment-7999824285). Additional exact prerelease requirements of the
 published version can follow:
 
 ```bash
-bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.2 <qualified SHA> release-evidence.txt
+bash scripts/ci/verify-published-artifact.sh 1.0.0-rc.2 1129c9255db4ec5f173c67a09f57c70f7b8619df release-evidence.txt
 ```
 
 Packagist serves the GitHub archive of the tagged commit, so the qualified Git archive is the
@@ -163,7 +169,7 @@ candidate with Persistence Stable 1.0.0. [R2 contains the comparison and probe](
 | Composer validation | `composer validate --strict` | Composer Validate |
 | Running PHP interpreter (a stable release of the expected minor; the installed patch is recorded) | `php scripts/ci/check-php-interpreter.php 8.4` (or `8.5` for the matching interpreter) | Each PHP job |
 | Declared PHP constraint boundaries (technical range) | `bash scripts/ci/check-php-constraint.sh` | Composer Validate |
-| Git and Composer archives for the release target | `bash scripts/ci/test-release-artifact-gates.sh` then `bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)" 1.0.0-rc.2` | Composer Validate |
+| Git and Composer archives (add the exact target before a release) | `bash scripts/ci/test-release-artifact-gates.sh` then `bash scripts/ci/check-artifact-contents.sh "$(git rev-parse HEAD)"` | Composer Validate |
 | Platform requirements | `composer check-platform-reqs` | each dependency job |
 | PHP syntax | `bash scripts/ci/check-php-syntax.sh` | PHP Syntax Check |
 | Autoload (strict PSR-4) | `composer dump-autoload --optimize --strict-psr` | Static Analysis, Unit, Integration |

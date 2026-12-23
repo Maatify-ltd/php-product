@@ -1,7 +1,7 @@
 # Product Package Reference
 
 **Package:** `maatify/php-product`
-**Status:** This reference describes release target `1.0.0-rc.2`. At qualification, this release candidate is unpublished and `1.0.0-rc.1` is the published one. This file is the canonical root Package Reference path required by the Package Building Standard (`/{PACKAGE_NAME}_PACKAGE_REFERENCE.md`), and the public runtime inventory is under [Implemented Public API](#implemented-public-api).
+**Status:** This reference describes release candidate [`1.0.0-rc.2`](https://packagist.org/packages/maatify/php-product#v1.0.0-rc.2), published on Packagist. This file is the canonical root Package Reference path required by the Package Building Standard (`/{PACKAGE_NAME}_PACKAGE_REFERENCE.md`), and the public runtime inventory is under [Implemented Public API](#implemented-public-api).
 **Architecture contract:** [`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`](docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md), Owner-approved under [`DEC-007`](docs/decisions/DEC-007-product-v1-implementation-start-authorization.md). Decisions are indexed in [`docs/decisions/DECISIONS_INDEX.md`](docs/decisions/DECISIONS_INDEX.md).
 
 ## Source Topology
