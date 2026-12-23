@@ -59,13 +59,13 @@ Consumer Harness separately.
 ## Persistence dependency verification
 
 - **Library requirement.** The development checkout requires `maatify/php-persistence`
-  `^1.0`. The supported floor is [Persistence `1.0.0`](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.0.0)
-  at `c6aeab8863aa34a43387d0698c42e50841cfa263`. The published tag and the source
+  `^1.2`. The supported floor is [Persistence `1.2.0`](https://github.com/Maatify-ltd/php-persistence/releases/tag/v1.2.0)
+  at `2b8c10cd4d969d104c424d87b6f5a9cb4425285c`. The published tag and the source
   and dist references in Packagist metadata identify that commit.
 - **Consumer Harness.** Run `composer verify:consumer` from the checkout.
-  The [Composer fixture](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/consumer-verification/composer.json.template)
+  The [Composer fixture](https://github.com/Maatify-ltd/php-product/blob/04dfc4a60c2b15437d191dae1b2e8c9d9a02f440/consumer-verification/composer.json.template)
   installs Product through a path repository and requests exactly Persistence
-  `1.0.0` to exercise the floor. It verifies the installed version and revision,
+  `1.2.0` to exercise the floor. It verifies the installed version and revision,
   the absence of the legacy dependency, and the public pagination response from
   clean consumer roots. Both Composer manifests retain `minimum-stability: stable`
   and `prefer-stable: true`.
@@ -73,9 +73,9 @@ Consumer Harness separately.
   checks in the gates below. Record the resolved Persistence version with
   `composer show maatify/php-persistence` in each case.
 - **Application upgrades.** An explicit Persistence RC pin in the application root
-  can keep the old RC selected even with Product's `^1.0` requirement. Remove
+  can keep the old RC selected even with Product's `^1.2` requirement. Remove
   that pin if it was only needed for the trial, or replace it with a stable
-  constraint such as `^1.0`. After updating the Product constraint, run
+  constraint such as `^1.2`. After updating the Product constraint, run
   `composer update maatify/php-product maatify/php-persistence --with-all-dependencies`
   in the application to update its lock file. Verify the resolved stable
   Persistence version with `composer show maatify/php-persistence`.
@@ -178,6 +178,12 @@ no method or a method that does not exist.
   - Consumer reads of Options, Option Values, and exact-scope Image Assignments; management lists,
     Product search under any Host `sql_mode`, business-key reads, and pagination; identity and
     uniqueness under the `utf8mb4_unicode_ci` collation.
+  - Connection ownership (`PageReadOwnershipTest`): a second process commits while the filtered
+    count is blocked, to verify the owned page keeps one read view. Owned page reads and owned writes
+    leave the connection idle and usable under all three `completion_type` settings, on success and
+    failure. Explicit and implicit Host transactions retain their ownership and isolation, and
+    the server's autocommit state decides over a stale PDO attribute. Pages
+    refuse a PDO subclass, a custom statement class, and a persistent connection.
   - Image Roles and Assignments (identity, target integrity, the scope key shared with the Ordering API,
     atomic default replacement, no promotion, `restoreAsDefault()`), and a Role status
     change, deletion, or restore that leaves every assignment column unchanged.
