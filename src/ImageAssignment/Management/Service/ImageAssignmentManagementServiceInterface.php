@@ -33,6 +33,12 @@ use Maatify\Product\Variant\Exception\VariantNotFoundException;
  * replacement is atomic within the exact `(target, role, language, platform)` scope, restore-as-default
  * never replaces a live default, and the database unique key on the default scope is the final guard.
  * No operation ever promotes another assignment.
+ *
+ * When a mutation throws, its writes can still be pending. Treat a Host transaction as rollback-only unless you
+ * independently confirm the undo and that it is safe to continue. Stop using the connection until the outcome
+ * and a safe state are confirmed. *When a mutation throws* on
+ * {@see \Maatify\Product\Factory\ProductFactory} has the full rule. Driver exceptions and
+ * {@see \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException} propagate unchanged.
  */
 interface ImageAssignmentManagementServiceInterface
 {
@@ -47,6 +53,8 @@ interface ImageAssignmentManagementServiceInterface
      * @throws ProductBusinessRuleException When the Product or Variant is soft deleted, or the Role is inactive or soft deleted.
      * @throws ImageAssignmentAlreadyExistsException When the identity exists, including as a soft-deleted assignment (restore it instead).
      * @throws ProductPersistenceException When stored state changed or is invalid.
+     * @throws \Maatify\PhpPersistence\Ordering\Exception\OrderingExecutionException When the end of the order does not settle within the
+     *         read limit (`TAIL_READ_LIMIT_EXCEEDED`). Apply the failure rule above before retrying.
      */
     public function create(CreateImageAssignmentCommand $command): CreatedImageAssignmentDTO;
 
@@ -93,7 +101,10 @@ interface ImageAssignmentManagementServiceInterface
      *
      * @throws ImageAssignmentNotFoundException When no assignment has that identity.
      * @throws ProductBusinessRuleException When the assignment or its target Product or Variant is soft deleted.
-     * @throws ProductPersistenceException When stored state changed or is invalid.
+     * @throws ProductPersistenceException When stored state changed or is invalid, or the move changed no row and its undo was confirmed.
+     * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException When the undo or release of a failed move is not
+     *         confirmed because PDO returned `false`. Apply the failure rule above.
+     * @throws \PDOException When the driver throws, including during that undo or release. Apply the failure rule above.
      */
     public function updateDisplayOrder(UpdateImageAssignmentDisplayOrderCommand $command): void;
 
@@ -104,6 +115,8 @@ interface ImageAssignmentManagementServiceInterface
      * @throws ImageAssignmentNotFoundException When no assignment has that identity.
      * @throws ProductBusinessRuleException When the assignment is not soft deleted, or its target is soft deleted.
      * @throws ProductPersistenceException When stored state changed or is invalid.
+     * @throws \Maatify\PhpPersistence\Ordering\Exception\OrderingExecutionException When the end of the order does not settle within the
+     *         read limit (`TAIL_READ_LIMIT_EXCEEDED`). Apply the failure rule above before retrying.
      */
     public function restore(int $assignmentId): void;
 
@@ -118,6 +131,8 @@ interface ImageAssignmentManagementServiceInterface
      * @throws ProductBusinessRuleException When the assignment is not soft deleted, or its target or Role is soft deleted.
      * @throws ImageAssignmentDefaultConflictException When the exact scope already has a live default.
      * @throws ProductPersistenceException When stored state changed or is invalid.
+     * @throws \Maatify\PhpPersistence\Ordering\Exception\OrderingExecutionException When the end of the order does not settle within the
+     *         read limit (`TAIL_READ_LIMIT_EXCEEDED`). Apply the failure rule above before retrying.
      */
     public function restoreAsDefault(int $assignmentId): void;
 
@@ -146,7 +161,14 @@ interface ImageAssignmentManagementServiceInterface
      * `maxResults` does not apply. Sort keys:
      * `business_order` (default: exact scope, display order, then identity), `id`, `created_at`, `updated_at`.
      *
+     * Follow *Paginated reads* on {@see \Maatify\Product\Factory\ProductFactory}: it states which connections are
+     * accepted and when to stop using the connection after a failure.
+     *
      * @return PageResultDTO<ImageAssignmentDTO>
+     *
+     * @throws ProductPersistenceException When a stored row is invalid. The read had already started.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationQueryException When the connection is not accepted. No SQL was sent.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException When the read or its end cannot be confirmed.
      */
     public function paginateForManagement(ImageAssignmentListCriteriaDTO $criteria, PageRequest $request): PageResultDTO;
 }

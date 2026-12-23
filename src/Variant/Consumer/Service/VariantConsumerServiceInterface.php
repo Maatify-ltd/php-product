@@ -62,8 +62,16 @@ interface VariantConsumerServiceInterface
     /**
      * Returns a page with the same visibility and order as listByProductId().
      * Uses only the page and page size from the request. Counts include visible rows only.
-     * @throws ProductInvalidArgumentException When $productId is not positive.
+     *
+     * Follow *Paginated reads* on {@see \Maatify\Product\Factory\ProductFactory}: it states which connections are
+     * accepted and when to stop using the connection after a failure.
+     *
      * @return PageResultDTO<VariantDTO>
+     *
+     * @throws ProductInvalidArgumentException When $productId is not positive.
+     * @throws ProductPersistenceException When a stored row is invalid. The read had already started.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationQueryException When the connection is not accepted. No SQL was sent.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException When the read or its end cannot be confirmed.
      */
     public function paginateByProductId(int $productId, PageRequest $request): PageResultDTO;
 }

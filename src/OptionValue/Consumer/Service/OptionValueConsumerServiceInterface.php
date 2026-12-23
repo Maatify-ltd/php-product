@@ -33,8 +33,16 @@ interface OptionValueConsumerServiceInterface
     /**
      * Returns a page with the same visibility and order as listVisibleByOptionId().
      * Uses only the page and page size from the request. Counts include visible rows only.
-     * @throws ProductInvalidArgumentException When $optionId is not positive.
+     *
+     * Follow *Paginated reads* on {@see \Maatify\Product\Factory\ProductFactory}: it states which connections are
+     * accepted and when to stop using the connection after a failure.
+     *
      * @return PageResultDTO<OptionValueDTO>
+     *
+     * @throws ProductInvalidArgumentException When $optionId is not positive.
+     * @throws \Maatify\Product\Common\Exception\ProductPersistenceException When a stored row is invalid. The read had already started.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationQueryException When the connection is not accepted. No SQL was sent.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException When the read or its end cannot be confirmed.
      */
     public function paginateVisibleByOptionId(int $optionId, PageRequest $request): PageResultDTO;
 }

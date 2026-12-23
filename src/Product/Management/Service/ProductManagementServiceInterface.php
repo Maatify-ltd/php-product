@@ -30,9 +30,14 @@ use Maatify\Product\Variant\Exception\VariantNotFoundException;
  *
  * Every mutation runs through the savepoint transaction runner: it owns and commits a
  * transaction when none is active, and inside a Host transaction on the same connection it
- * uses an operation-local savepoint. After failure, the Host must roll back
- * its still-active transaction unless it confirms local undo and safe continuation independently. Every
- * mutation that can affect the Product graph takes the Product row lock before reading state.
+ * uses an operation-local savepoint. Every mutation that can affect the Product graph takes the
+ * Product row lock before reading state.
+ *
+ * When a mutation throws, its writes can still be pending. Treat a Host transaction as rollback-only unless you
+ * independently confirm the undo and that it is safe to continue. Stop using the connection until the outcome
+ * and a safe state are confirmed. *When a mutation throws* on
+ * {@see \Maatify\Product\Factory\ProductFactory} has the full rule. Driver exceptions and
+ * {@see \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException} propagate unchanged.
  */
 interface ProductManagementServiceInterface
 {
@@ -122,6 +127,8 @@ interface ProductManagementServiceInterface
      * @throws VariantCompositionConflictException When a composition exists without a reuse identity, or the named Variant does not match.
      * @throws ProductBusinessRuleException When the Product is soft deleted, or the target violates a structural invariant.
      * @throws ProductPersistenceException When stored state changed or is invalid, including a fingerprint that does not match its pairs or a missing original empty-composition Variant.
+     * @throws \Maatify\PhpPersistence\Ordering\Exception\OrderingExecutionException When the end of the order does not settle within the
+     *         read limit (`TAIL_READ_LIMIT_EXCEEDED`). Apply the failure rule above before retrying.
      */
     public function reconfigure(ReconfigureProductCommand $command): ProductReconfigurationResultDTO;
 
@@ -150,7 +157,14 @@ interface ProductManagementServiceInterface
      * ascending), `code`, `created_at`, `updated_at`. `total` counts the status and deleted-state filter
      * without the search; `filtered` and the page apply the search too.
      *
+     * Follow *Paginated reads* on {@see \Maatify\Product\Factory\ProductFactory}: it states which connections are
+     * accepted and when to stop using the connection after a failure.
+     *
      * @return PageResultDTO<ProductDTO>
+     *
+     * @throws ProductPersistenceException When a stored row is invalid. The read had already started.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationQueryException When the connection is not accepted. No SQL was sent.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException When the read or its end cannot be confirmed.
      */
     public function paginateForManagement(ProductListCriteriaDTO $criteria, PageRequest $request): PageResultDTO;
 }

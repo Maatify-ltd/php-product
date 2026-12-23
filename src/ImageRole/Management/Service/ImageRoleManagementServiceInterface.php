@@ -25,6 +25,12 @@ use Maatify\Product\ImageRole\Management\Criteria\ImageRoleListCriteriaDTO;
  *
  * Role IDs are a Product-owned namespace, never Category Image Role IDs. Changing a Role's status
  * or deleting it never changes an existing assignment; consumer reads hide such assignments.
+ *
+ * When a mutation throws, its writes can still be pending. Treat a Host transaction as rollback-only unless you
+ * independently confirm the undo and that it is safe to continue. Stop using the connection until the outcome
+ * and a safe state are confirmed. *When a mutation throws* on
+ * {@see \Maatify\Product\Factory\ProductFactory} has the full rule. Driver exceptions and
+ * {@see \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException} propagate unchanged.
  */
 interface ImageRoleManagementServiceInterface
 {
@@ -101,7 +107,14 @@ interface ImageRoleManagementServiceInterface
      * `maxResults` does not apply. Sort keys: `role_key` (default,
      * ascending by binary value), `id`, `created_at`, `updated_at`.
      *
+     * Follow *Paginated reads* on {@see \Maatify\Product\Factory\ProductFactory}: it states which connections are
+     * accepted and when to stop using the connection after a failure.
+     *
      * @return PageResultDTO<ImageRoleDTO>
+     *
+     * @throws ProductPersistenceException When a stored row is invalid. The read had already started.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationQueryException When the connection is not accepted. No SQL was sent.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException When the read or its end cannot be confirmed.
      */
     public function paginateForManagement(ImageRoleListCriteriaDTO $criteria, PageRequest $request): PageResultDTO;
 }

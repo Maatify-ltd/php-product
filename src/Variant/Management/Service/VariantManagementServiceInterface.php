@@ -28,6 +28,12 @@ use Maatify\Product\Variant\Management\Criteria\VariantListCriteriaDTO;
  * consumer reads are on {@see \Maatify\Product\Variant\Consumer\Service\VariantConsumerServiceInterface}. List reads never fail for a missing Product:
  * they return an empty collection. Every mutation runs in the savepoint transaction runner and
  * takes the owning Product's row lock before reading the state it validates.
+ *
+ * When a mutation throws, its writes can still be pending. Treat a Host transaction as rollback-only unless you
+ * independently confirm the undo and that it is safe to continue. Stop using the connection until the outcome
+ * and a safe state are confirmed. *When a mutation throws* on
+ * {@see \Maatify\Product\Factory\ProductFactory} has the full rule. Driver exceptions and
+ * {@see \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException} propagate unchanged.
  */
 interface VariantManagementServiceInterface
 {
@@ -123,7 +129,10 @@ interface VariantManagementServiceInterface
      *
      * @throws VariantNotFoundException When no Variant has that identity.
      * @throws ProductBusinessRuleException When the Variant or its Product is soft deleted.
-     * @throws ProductPersistenceException When stored state changed or is invalid.
+     * @throws ProductPersistenceException When stored state changed or is invalid, or the move changed no row and its undo was confirmed.
+     * @throws \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException When the undo or release of a failed move is not
+     *         confirmed because PDO returned `false`. Apply the failure rule above.
+     * @throws \PDOException When the driver throws, including during that undo or release. Apply the failure rule above.
      */
     public function updateDisplayOrder(UpdateVariantDisplayOrderCommand $command): void;
 
@@ -134,6 +143,8 @@ interface VariantManagementServiceInterface
      * @throws VariantNotFoundException When no Variant has that identity.
      * @throws ProductBusinessRuleException When the Variant is not soft deleted, its Product is soft deleted, or the restored state would violate an invariant.
      * @throws ProductPersistenceException When stored state changed or is invalid.
+     * @throws \Maatify\PhpPersistence\Ordering\Exception\OrderingExecutionException When the end of the order does not settle within the
+     *         read limit (`TAIL_READ_LIMIT_EXCEEDED`). Apply the failure rule above before retrying.
      */
     public function restore(int $variantId): void;
 
@@ -143,9 +154,15 @@ interface VariantManagementServiceInterface
      * `maxResults` does not apply.
      * Sort keys: `display_order` (default, ascending), `id`, `created_at`, `updated_at`. A missing Product yields an empty page.
      *
+     * Follow *Paginated reads* on {@see \Maatify\Product\Factory\ProductFactory}: it states which connections are
+     * accepted and when to stop using the connection after a failure.
+     *
      * @return PageResultDTO<VariantDTO>
      *
      * @throws ProductInvalidArgumentException When the Product identity is not a positive integer.
+     * @throws ProductPersistenceException When a stored row is invalid. The read had already started.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationQueryException When the connection is not accepted. No SQL was sent.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException When the read or its end cannot be confirmed.
      */
     public function paginateByProductIdForManagement(int $productId, VariantListCriteriaDTO $criteria, PageRequest $request): PageResultDTO;
 }

@@ -72,12 +72,37 @@ use PDO;
  *
  * The Host supplies the PDO connection to a database where `schema/product.sql`
  * has been installed, and its Clock. Every service built on one connection shares its transactions: a
- * transaction the Host has already started on it is never committed or rolled back
- * by the package. Each mutation uses a savepoint. After a failure, the Host
- * must roll back its still-active transaction unless it independently confirms
- * local undo and that the same transaction is safe to continue. Before reusing
- * the connection after a failed mutation, verify its outcome and safe state in
- * either ownership mode. Retire the PDO if settlement or reuse is uncertain.
+ * transaction the Host has already started on it is never committed or rolled back by the package.
+ *
+ * **Mutations.** With no active transaction, the package owns one for the call and commits it. Inside a
+ * Host transaction on the same connection, the call uses an operation-local savepoint instead and the
+ * Host completes the transaction. An ordering move that shifts rows also nests its own savepoint in both cases.
+ *
+ * **When a mutation throws**, the exception alone does not confirm what was undone. Writes can still be
+ * pending, and the outcome of a failed COMMIT can be unknown.
+ * - In a Host transaction, roll the whole transaction back, unless you independently confirm that no
+ *   write of the failed call remains and that the same transaction is safe to continue.
+ * - Never commit a transaction that a failed package-owned call left active.
+ * - In both cases, stop using the connection, its aliases, and the services built on it until you confirm
+ *   the outcome and a safe state. `PDO::inTransaction()` is not proof. If you cannot confirm them, retire
+ *   the connection and reconcile the stored outcome before retrying.
+ *
+ * Driver exceptions and Persistence's `TransactionExecutionException` propagate unchanged, including from
+ * the savepoint, COMMIT, or ROLLBACK itself.
+ *
+ * **Paginated reads.** Every `paginate*()` method needs an exact `PDO` or `Pdo\Mysql` object with the default
+ * statement class that is not persistent. Any other connection raises `InvalidPaginationQueryException`
+ * before any SQL. The bounded lists and the other operations do not have this condition.
+ * - On an idle autocommit session, the counts and rows share one read-only snapshot that the package owns.
+ *   In a Host transaction, or with autocommit off, the read sends no transaction control and the Host's
+ *   isolation decides what each query sees.
+ * - During the call, nothing else may use the connection or an alias of it. On an idle session, leave no
+ *   `SET TRANSACTION` pending for the next transaction. The package cannot detect either condition.
+ * - After any exception once the read has started, including a row that cannot be mapped, stop using the
+ *   connection, its aliases, and the services built on it. Resume only after you settle your own transaction
+ *   and independently establish that the connection is safe, or retire it. The exception type,
+ *   `PDO::inTransaction()`, or a successful query is not proof, and the package exposes no settlement
+ *   receipt. Input validation and the refusal above happen before the read and need no recovery.
  *
  * Every builder takes the PDO connection, which must use
  * `PDO::ERRMODE_EXCEPTION` and carries all writes of one operation, and the Host Clock, whose
