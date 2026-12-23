@@ -101,8 +101,8 @@ candidate with Persistence Stable 1.0.0. [R2 contains the comparison and probe](
 | Gate | Local command | CI job |
 |---|---|---|
 | Composer validation | `composer validate --strict` | Composer Validate |
-| PHP patch floor of the running interpreter, read from the pinned `std-php-runtime-security` §2 | `php scripts/ci/check-php-patch-floor.php 8.4` (or `8.5` for the matching interpreter) | Each PHP job |
-| Declared PHP constraint boundaries (technical range, separate from the security floor) | `bash scripts/ci/check-php-constraint.sh` | Composer Validate |
+| Running PHP interpreter (a stable release of the expected minor; the installed patch is recorded) | `php scripts/ci/check-php-interpreter.php 8.4` (or `8.5` for the matching interpreter) | Each PHP job |
+| Declared PHP constraint boundaries (technical range) | `bash scripts/ci/check-php-constraint.sh` | Composer Validate |
 | Platform requirements | `composer check-platform-reqs` | each dependency job |
 | PHP syntax | `bash scripts/ci/check-php-syntax.sh` | PHP Syntax Check |
 | Autoload (strict PSR-4) | `composer dump-autoload --optimize --strict-psr` | Static Analysis, Unit, Integration |
