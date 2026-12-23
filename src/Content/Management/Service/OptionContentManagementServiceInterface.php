@@ -28,6 +28,15 @@ use Maatify\Product\Option\Exception\OptionNotFoundException;
  * configuration before the Content row. A soft-deleted record accepts nothing but `restore()`,
  * and no record of a soft-deleted owner chain (the Option or its Product) can be created or changed. Reads never
  * fall back from one language to another or to the unlocalized record.
+ *
+ * When a mutation throws, its writes can still be pending. Treat a Host transaction as rollback-only unless you
+ * independently confirm the undo and that it is safe to continue. Stop using the connection until the outcome
+ * and a safe state are confirmed. *When a mutation throws* on
+ * {@see \Maatify\Product\Factory\ProductFactory} has the full rule.
+ *
+ * The first failure is the one thrown: a recognized unique-key conflict as its typed exception, and any other
+ * driver exception or {@see \Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException}
+ * unchanged. A later cleanup failure never replaces it.
  */
 interface OptionContentManagementServiceInterface
 {
@@ -97,7 +106,14 @@ interface OptionContentManagementServiceInterface
      * by `language_code` (default, ascending), `id`, `created_at`, or `updated_at`, ties broken by `id`
      * ascending. The criteria's `maxResults` does not apply.
      *
+     * Follow *Paginated reads* on {@see \Maatify\Product\Factory\ProductFactory}: it states which connections are
+     * accepted and when to stop using the connection after a failure.
+     *
      * @return PageResultDTO<OptionContentDTO>
+     *
+     * @throws ProductPersistenceException When a stored row is invalid. The read had already started.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationQueryException When the connection is not accepted. No SQL was sent.
+     * @throws \Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException When the read or its end cannot be confirmed.
      */
     public function paginateForManagement(OptionContentListCriteriaDTO $criteria, PageRequest $request): PageResultDTO;
 }
