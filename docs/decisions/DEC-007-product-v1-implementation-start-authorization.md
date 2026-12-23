@@ -6,7 +6,7 @@
 - **Date:** `2026-10-12`
 - **Decision Authority / Deciders:** Owner
 - **Scope / Concern:** Product V1 Architecture Approval / Implementation Start Authorization / Pre-Implementation Standards Applicability Re-evaluation
-- **Canonical Contract / Current Owner:** [`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`](../architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md) (§1.1, §19, §20, §21) and [`STANDARDS_MANIFEST.md`](https://github.com/Maatify-ltd/php-product/blob/main/docs/php-engineering-standards/STANDARDS_MANIFEST.md)
+- **Canonical Contract / Current Owner:** [`docs/architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md`](../architecture/PRODUCT_V1_ARCHITECTURE_CANDIDATE.md) (§1.1, §19, §20, §21) and [`STANDARDS_MANIFEST.md`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/STANDARDS_MANIFEST.md)
 - **Supersedes:** None
 - **Superseded By:** None
 

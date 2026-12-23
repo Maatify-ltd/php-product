@@ -3,8 +3,8 @@
 This document maps every required CI gate to the local command that runs the same
 verification contract. The governing contracts are `std-ci-workflow` (§2.1, §8,
 §11, §16, §19), `std-testing` (§3.2, §3.4), and `std-composer-package` (§21), as
-pinned in [`STANDARDS_MANIFEST.md`](https://github.com/Maatify-ltd/php-product/blob/main/docs/php-engineering-standards/STANDARDS_MANIFEST.md).
-The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/main/.github/workflows/ci.yml); branch
+pinned in [`STANDARDS_MANIFEST.md`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/STANDARDS_MANIFEST.md).
+The workflow is [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/.github/workflows/ci.yml); branch
 protection should require only the stable `Final Gate` job.
 
 ## Prerequisites
@@ -33,7 +33,7 @@ It compares the distributed runtime, schema, examples, and required consumer
 documents against the commit, and rejects unexpected paths and private keys.
 The Composer Validate job also runs this check and records the checked-out SHA.
 Record the command result with the candidate SHA. This is the structural part of
-Release Artifact Verification under [CI Workflow §2.5](https://github.com/Maatify-ltd/php-product/blob/main/docs/php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification).
+Release Artifact Verification under [CI Workflow §2.5](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docs/php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md#25-release-artifact-verification).
 Once an exact release target is approved, the qualification also needs review of
 the target identity and install command, the undated changelog section, SECURITY
 lifecycle and support claims, and the approved delivery policy at the qualifying
@@ -63,7 +63,7 @@ Consumer Harness separately.
   at `c6aeab8863aa34a43387d0698c42e50841cfa263`. The published tag and the source
   and dist references in Packagist metadata identify that commit.
 - **Consumer Harness.** Run `composer verify:consumer` from the checkout.
-  The [Composer fixture](https://github.com/Maatify-ltd/php-product/blob/main/consumer-verification/composer.json.template)
+  The [Composer fixture](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/consumer-verification/composer.json.template)
   installs Product through a path repository and requests exactly Persistence
   `1.0.0` to exercise the floor. It verifies the installed version and revision,
   the absence of the legacy dependency, and the public pagination response from
@@ -118,7 +118,7 @@ candidate with Persistence Stable 1.0.0. [R2 contains the comparison and probe](
 
 ## Integration infrastructure contract
 
-One Compose definition ([`docker-compose.yml`](https://github.com/Maatify-ltd/php-product/blob/main/docker-compose.yml)) serves the
+One Compose definition ([`docker-compose.yml`](https://github.com/Maatify-ltd/php-product/blob/f86f60f04078c648812a86a7f3afec6d3693d376/docker-compose.yml)) serves the
 Integration suite and the Harness through `scripts/ci/mysql-service.sh`:
 
 - the image tag is the parameter `PRODUCT_TEST_MYSQL_VERSION` (default `8.0.16`, the
